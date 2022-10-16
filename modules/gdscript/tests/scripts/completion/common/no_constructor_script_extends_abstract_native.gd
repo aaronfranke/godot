@@ -1,3 +1,3 @@
-class_name CanvasItemScript extends CanvasItem
+class_name ViewportScript extends Viewport
 
-var prop = CanvasItemScript.➡
+var prop = ViewportScript.➡

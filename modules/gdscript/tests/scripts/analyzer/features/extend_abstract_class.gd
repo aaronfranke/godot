@@ -1,11 +1,11 @@
-class A extends CanvasItem:
+class A extends Viewport:
 	func _init():
 		pass
 
 class B extends A:
 	pass
 
-class C extends CanvasItem:
+class C extends Viewport:
 	pass
 
 @abstract class X:
