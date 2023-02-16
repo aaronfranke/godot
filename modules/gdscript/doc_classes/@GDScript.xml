@@ -201,7 +201,7 @@
 			</description>
 		</method>
 		<method name="print_debug" qualifiers="vararg">
-			<return type="void" />
+			<return type="int" />
 			<description>
 				Like [method @GlobalScope.print], but includes the current stack frame when running with the debugger turned on.
 				The output in the console may look like the following:

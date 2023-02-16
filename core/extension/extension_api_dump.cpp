@@ -589,6 +589,15 @@ Dictionary GDExtensionAPIDump::generate_extension_api(bool p_include_docs) {
 			bool vararg = Variant::is_utility_function_vararg(name);
 			func["is_vararg"] = Variant::is_utility_function_vararg(name);
 			func["hash"] = Variant::get_utility_function_hash(name);
+
+			Array compatibility;
+			for (uint32_t compat_hash : Variant::get_utility_function_compatibility_hashes(name)) {
+				compatibility.push_back(compat_hash);
+			}
+			if (compatibility.size() > 0) {
+				func["hash_compatibility"] = compatibility;
+			}
+
 			Array arguments;
 			int argcount = Variant::get_utility_function_argument_count(name);
 			for (int i = 0; i < argcount; i++) {

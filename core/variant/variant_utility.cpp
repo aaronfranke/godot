@@ -958,33 +958,38 @@ String VariantUtilityFunctions::type_string(Variant::Type p_type) {
 	return Variant::get_type_name(p_type);
 }
 
-void VariantUtilityFunctions::print(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
-	print_line(join_string(p_args, p_arg_count));
+Error VariantUtilityFunctions::print(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
+	Error err = print_line(join_string(p_args, p_arg_count));
 	r_error.error = Callable::CallError::CALL_OK;
+	return err;
 }
 
-void VariantUtilityFunctions::print_rich(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
-	print_line_rich(join_string(p_args, p_arg_count));
+Error VariantUtilityFunctions::print_rich(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
+	Error err = print_line_rich(join_string(p_args, p_arg_count));
 	r_error.error = Callable::CallError::CALL_OK;
+	return err;
 }
 
-void VariantUtilityFunctions::_print_verbose(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
+Error VariantUtilityFunctions::_print_verbose(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
+	Error err = OK;
 	if (OS::get_singleton()->is_stdout_verbose()) {
 		// No need p_to use `print_verbose()` as this call already only happens
 		// when verbose mode is enabled. This avoids performing string argument concatenation
 		// when not needed.
-		print_line(join_string(p_args, p_arg_count));
+		err = print_line(join_string(p_args, p_arg_count));
 	}
 
 	r_error.error = Callable::CallError::CALL_OK;
+	return err;
 }
 
-void VariantUtilityFunctions::printerr(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
-	print_error(join_string(p_args, p_arg_count));
+Error VariantUtilityFunctions::printerr(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
+	Error err = print_error(join_string(p_args, p_arg_count));
 	r_error.error = Callable::CallError::CALL_OK;
+	return err;
 }
 
-void VariantUtilityFunctions::printt(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
+Error VariantUtilityFunctions::printt(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
 	String s;
 	for (int i = 0; i < p_arg_count; i++) {
 		if (i) {
@@ -993,11 +998,12 @@ void VariantUtilityFunctions::printt(const Variant **p_args, int p_arg_count, Ca
 		s += p_args[i]->operator String();
 	}
 
-	print_line(s);
+	Error err = print_line(s);
 	r_error.error = Callable::CallError::CALL_OK;
+	return err;
 }
 
-void VariantUtilityFunctions::prints(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
+Error VariantUtilityFunctions::prints(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
 	String s;
 	for (int i = 0; i < p_arg_count; i++) {
 		if (i) {
@@ -1006,13 +1012,15 @@ void VariantUtilityFunctions::prints(const Variant **p_args, int p_arg_count, Ca
 		s += p_args[i]->operator String();
 	}
 
-	print_line(s);
+	Error err = print_line(s);
 	r_error.error = Callable::CallError::CALL_OK;
+	return err;
 }
 
-void VariantUtilityFunctions::printraw(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
-	print_raw(join_string(p_args, p_arg_count));
+Error VariantUtilityFunctions::printraw(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
+	Error err = print_raw(join_string(p_args, p_arg_count));
 	r_error.error = Callable::CallError::CALL_OK;
+	return err;
 }
 
 void VariantUtilityFunctions::push_error(const Variant **p_args, int p_arg_count, Callable::CallError &r_error) {
@@ -1504,8 +1512,8 @@ static _FORCE_INLINE_ Variant::Type get_ret_type_helper(void (*p_func)(P...)) {
 	}; \
 	register_utility_function<Func_##m_func>(#m_func, m_args)
 
-#define FUNCBINDVARARGV_CNAME(m_func, m_func_cname, m_args, m_category) \
-	class Func_##m_func { \
+#define VARARGV_UTILITY_CLASS(m_class, m_func_cname, m_category) \
+	class m_class { \
 	public: \
 		static void call(Variant *r_ret, const Variant **p_args, int p_argcount, Callable::CallError &r_error) { \
 			r_error.error = Callable::CallError::CALL_OK; \
@@ -1545,10 +1553,67 @@ static _FORCE_INLINE_ Variant::Type get_ret_type_helper(void (*p_func)(P...)) {
 		static Variant::UtilityFunctionType get_type() { \
 			return m_category; \
 		} \
+	}
+
+#define FUNCBINDVARARGV_CNAME(m_func, m_func_cname, m_args, m_category) \
+	VARARGV_UTILITY_CLASS(Func_##m_func, m_func_cname, m_category); \
+	register_utility_function<Func_##m_func>(#m_func, m_args)
+
+#ifndef DISABLE_DEPRECATED
+// For functions which used to return void. GDExtensions built against the old API pass a null
+// return pointer, so the compatibility function must discard the return value, not write to it.
+#define FUNCBINDVARARGV_COMPAT(m_func, m_func_cname, m_args, m_category) \
+	VARARGV_UTILITY_CLASS(Func_##m_func##_compat, m_func_cname, m_category); \
+	register_utility_compat_function<Func_##m_func##_compat>(#m_func, m_args)
+#endif // DISABLE_DEPRECATED
+
+#define FUNCBINDVARARGR_CNAME(m_func, m_func_cname, m_args, m_category) \
+	class Func_##m_func { \
+	public: \
+		using ReturnType = decltype(VariantUtilityFunctions::m_func_cname((const Variant **)nullptr, 0, *static_cast<Callable::CallError *>(nullptr))); \
+		static void call(Variant *r_ret, const Variant **p_args, int p_argcount, Callable::CallError &r_error) { \
+			r_error.error = Callable::CallError::CALL_OK; \
+			*r_ret = VariantUtilityFunctions::m_func_cname(p_args, p_argcount, r_error); \
+		} \
+		static void validated_call(Variant *r_ret, const Variant **p_args, int p_argcount) { \
+			Callable::CallError c; \
+			*r_ret = VariantUtilityFunctions::m_func_cname(p_args, p_argcount, c); \
+		} \
+		static void ptrcall(void *ret, const void **p_args, int p_argcount) { \
+			Vector<Variant> args; \
+			for (int i = 0; i < p_argcount; i++) { \
+				args.push_back(PtrToArg<Variant>::convert(p_args[i])); \
+			} \
+			Vector<const Variant *> argsp; \
+			for (int i = 0; i < p_argcount; i++) { \
+				argsp.push_back(&args[i]); \
+			} \
+			Callable::CallError c; \
+			PtrToArg<ReturnType>::encode(VariantUtilityFunctions::m_func_cname((const Variant **)argsp.ptr(), p_argcount, c), ret); \
+		} \
+		static int get_argument_count() { \
+			return 1; \
+		} \
+		static Variant::Type get_argument_type(int p_arg) { \
+			return Variant::NIL; \
+		} \
+		static Variant::Type get_return_type() { \
+			return get_ret_type_helperr(VariantUtilityFunctions::m_func_cname); \
+		} \
+		static bool has_return_type() { \
+			return true; \
+		} \
+		static bool is_vararg() { \
+			return true; \
+		} \
+		static Variant::UtilityFunctionType get_type() { \
+			return m_category; \
+		} \
 	}; \
 	register_utility_function<Func_##m_func>(#m_func, m_args)
 
 #define FUNCBINDVARARGV(m_func, m_args, m_category) FUNCBINDVARARGV_CNAME(m_func, m_func, m_args, m_category)
+#define FUNCBINDVARARGR(m_func, m_args, m_category) FUNCBINDVARARGR_CNAME(m_func, m_func, m_args, m_category)
 
 #define FUNCBIND(m_func, m_args, m_category) \
 	class Func_##m_func { \
@@ -1594,10 +1659,42 @@ struct VariantUtilityFunctionInfo {
 	Variant::Type (*get_arg_type)(int) = nullptr;
 	Variant::Type return_type;
 	Variant::UtilityFunctionType type;
+
+	uint32_t get_hash() const {
+		uint32_t hash = hash_murmur3_one_32(is_vararg);
+		hash = hash_murmur3_one_32(returns_value, hash);
+		if (returns_value) {
+			hash = hash_murmur3_one_32(return_type, hash);
+		}
+		hash = hash_murmur3_one_32(argcount, hash);
+		for (int i = 0; i < argcount; i++) {
+			hash = hash_murmur3_one_32(get_arg_type(i), hash);
+		}
+
+		return hash_fmix32(hash);
+	}
 };
 
 static AHashMap<StringName, VariantUtilityFunctionInfo> utility_function_table;
 static List<StringName> utility_function_name_table;
+
+#ifndef DISABLE_DEPRECATED
+static AHashMap<StringName, LocalVector<VariantUtilityFunctionInfo>> utility_function_compat_table;
+#endif // DISABLE_DEPRECATED
+
+template <typename T>
+static void _populate_utility_function_info(VariantUtilityFunctionInfo &r_bfi, const Vector<String> &p_argnames) {
+	r_bfi.call_utility = T::call;
+	r_bfi.validated_call_utility = T::validated_call;
+	r_bfi.ptr_call_utility = T::ptrcall;
+	r_bfi.is_vararg = T::is_vararg();
+	r_bfi.argnames = p_argnames;
+	r_bfi.argcount = T::get_argument_count();
+	r_bfi.get_arg_type = T::get_argument_type;
+	r_bfi.return_type = T::get_return_type();
+	r_bfi.type = T::get_type();
+	r_bfi.returns_value = T::has_return_type();
+}
 
 template <typename T>
 static void register_utility_function(const String &p_name, const Vector<String> &p_argnames) {
@@ -1609,23 +1706,32 @@ static void register_utility_function(const String &p_name, const Vector<String>
 	ERR_FAIL_COND(utility_function_table.has(sname));
 
 	VariantUtilityFunctionInfo bfi;
-	bfi.call_utility = T::call;
-	bfi.validated_call_utility = T::validated_call;
-	bfi.ptr_call_utility = T::ptrcall;
-	bfi.is_vararg = T::is_vararg();
-	bfi.argnames = p_argnames;
-	bfi.argcount = T::get_argument_count();
+	_populate_utility_function_info<T>(bfi, p_argnames);
 	if (!bfi.is_vararg) {
 		ERR_FAIL_COND_MSG(p_argnames.size() != bfi.argcount, vformat("Wrong number of arguments binding utility function: '%s'.", name));
 	}
-	bfi.get_arg_type = T::get_argument_type;
-	bfi.return_type = T::get_return_type();
-	bfi.type = T::get_type();
-	bfi.returns_value = T::has_return_type();
 
 	utility_function_table.insert(sname, bfi);
 	utility_function_name_table.push_back(sname);
 }
+
+#ifndef DISABLE_DEPRECATED
+template <typename T>
+static void register_utility_compat_function(const StringName &p_name, const Vector<String> &p_argnames) {
+	ERR_FAIL_COND(!utility_function_table.has(p_name));
+
+	VariantUtilityFunctionInfo bfi;
+	_populate_utility_function_info<T>(bfi, p_argnames);
+	if (!bfi.is_vararg) {
+		ERR_FAIL_COND_MSG(p_argnames.size() != bfi.argcount, vformat("Wrong number of arguments binding compatibility utility function: '%s'.", p_name));
+	}
+
+	if (!utility_function_compat_table.has(p_name)) {
+		utility_function_compat_table.insert(p_name, LocalVector<VariantUtilityFunctionInfo>());
+	}
+	utility_function_compat_table[p_name].push_back(bfi);
+}
+#endif // DISABLE_DEPRECATED
 
 void Variant::_register_variant_utility_functions() {
 	// Math
@@ -1751,13 +1857,13 @@ void Variant::_register_variant_utility_functions() {
 	FUNCBINDVARARGS(str, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
 	FUNCBINDR(error_string, sarray("error"), Variant::UTILITY_FUNC_TYPE_GENERAL);
 	FUNCBINDR(type_string, sarray("type"), Variant::UTILITY_FUNC_TYPE_GENERAL);
-	FUNCBINDVARARGV(print, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
-	FUNCBINDVARARGV(print_rich, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
-	FUNCBINDVARARGV(printerr, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
-	FUNCBINDVARARGV(printt, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
-	FUNCBINDVARARGV(prints, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
-	FUNCBINDVARARGV(printraw, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
-	FUNCBINDVARARGV_CNAME(print_verbose, _print_verbose, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGR(print, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGR(print_rich, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGR(printerr, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGR(printt, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGR(prints, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGR(printraw, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGR_CNAME(print_verbose, _print_verbose, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
 	FUNCBINDVARARGV(push_error, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
 	FUNCBINDVARARGV(push_warning, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
 
@@ -1780,11 +1886,25 @@ void Variant::_register_variant_utility_functions() {
 	FUNCBINDR(rid_from_int64, sarray("base"), Variant::UTILITY_FUNC_TYPE_GENERAL);
 
 	FUNCBINDR(is_same, sarray("a", "b"), Variant::UTILITY_FUNC_TYPE_GENERAL);
+
+#ifndef DISABLE_DEPRECATED
+	// These returned void before Godot 4.9.
+	FUNCBINDVARARGV_COMPAT(print, print, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGV_COMPAT(print_rich, print_rich, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGV_COMPAT(printerr, printerr, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGV_COMPAT(printt, printt, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGV_COMPAT(prints, prints, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGV_COMPAT(printraw, printraw, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+	FUNCBINDVARARGV_COMPAT(print_verbose, _print_verbose, sarray(), Variant::UTILITY_FUNC_TYPE_GENERAL);
+#endif // DISABLE_DEPRECATED
 }
 
 void Variant::_unregister_variant_utility_functions() {
 	utility_function_table.clear();
 	utility_function_name_table.clear();
+#ifndef DISABLE_DEPRECATED
+	utility_function_compat_table.clear();
+#endif // DISABLE_DEPRECATED
 }
 
 void Variant::call_utility_function(const StringName &p_name, Variant *r_ret, const Variant **p_args, int p_argcount, Callable::CallError &r_error) {
@@ -1831,6 +1951,26 @@ Variant::PTRUtilityFunction Variant::get_ptr_utility_function(const StringName &
 	}
 
 	return bfi->ptr_call_utility;
+}
+
+Variant::PTRUtilityFunction Variant::get_ptr_utility_function_with_compatibility(const StringName &p_name, uint32_t p_hash) {
+	const VariantUtilityFunctionInfo *function = utility_function_table.getptr(p_name);
+	if (function && function->get_hash() == p_hash) {
+		return function->ptr_call_utility;
+	}
+
+#ifndef DISABLE_DEPRECATED
+	const LocalVector<VariantUtilityFunctionInfo> *compat_functions = utility_function_compat_table.getptr(p_name);
+	if (compat_functions) {
+		for (const VariantUtilityFunctionInfo &bfi : *compat_functions) {
+			if (bfi.get_hash() == p_hash) {
+				return bfi.ptr_call_utility;
+			}
+		}
+	}
+#endif // DISABLE_DEPRECATED
+
+	return nullptr;
 }
 
 Variant::UtilityFunctionType Variant::get_utility_function_type(const StringName &p_name) {
@@ -1922,17 +2062,20 @@ uint32_t Variant::get_utility_function_hash(const StringName &p_name) {
 	const VariantUtilityFunctionInfo *bfi = utility_function_table.getptr(p_name);
 	ERR_FAIL_NULL_V(bfi, 0);
 
-	uint32_t hash = hash_murmur3_one_32(bfi->is_vararg);
-	hash = hash_murmur3_one_32(bfi->returns_value, hash);
-	if (bfi->returns_value) {
-		hash = hash_murmur3_one_32(bfi->return_type, hash);
-	}
-	hash = hash_murmur3_one_32(bfi->argcount, hash);
-	for (int i = 0; i < bfi->argcount; i++) {
-		hash = hash_murmur3_one_32(bfi->get_arg_type(i), hash);
-	}
+	return bfi->get_hash();
+}
 
-	return hash_fmix32(hash);
+Vector<uint32_t> Variant::get_utility_function_compatibility_hashes(const StringName &p_name) {
+	Vector<uint32_t> function_hashes;
+#ifndef DISABLE_DEPRECATED
+	const LocalVector<VariantUtilityFunctionInfo> *compat_functions = utility_function_compat_table.getptr(p_name);
+	if (compat_functions) {
+		for (const VariantUtilityFunctionInfo &bfi : *compat_functions) {
+			function_hashes.push_back(bfi.get_hash());
+		}
+	}
+#endif // DISABLE_DEPRECATED
+	return function_hashes;
 }
 
 void Variant::get_utility_function_list(List<StringName> *r_functions) {
