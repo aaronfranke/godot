@@ -403,6 +403,11 @@ def use_windows_spawn_fix(self, platform=None):
         return rv
 
     def mySpawn(sh, escape, cmd, args, env):
+        # Windows CreateProcess does not search the supplied child environment's
+        # PATH when shell=False. Resolve here, and quote paths containing spaces.
+        command_path = cmd if os.path.isfile(cmd) else self.WhereIs(cmd, path=env.get("PATH"))
+        if command_path:
+            cmd = subprocess.list2cmdline([command_path])
         # Used by TEMPFILE.
         if cmd == "del":
             os.remove(args[1])
@@ -667,7 +672,7 @@ def is_apple_clang(env):
     try:
         version = (
             subprocess
-            .check_output(shlex.split(env.subst(env["CXX"]), posix=False) + ["--version"])
+            .check_output(shlex.split(env.subst(env["CXX"]), posix=False) + ["--version"], env=env["ENV"])
             .strip()
             .decode("utf-8")
         )
@@ -743,7 +748,10 @@ def get_compiler_version(env):
     # Clang used to return hardcoded 4.2.1: # https://reviews.llvm.org/D56803
     try:
         version = subprocess.check_output(
-            shlex.split(env.subst(env["CXX"]), posix=False) + ["--version"], shell=(os.name == "nt"), encoding="utf-8"
+            shlex.split(env.subst(env["CXX"]), posix=False) + ["--version"],
+            shell=(os.name == "nt"),
+            encoding="utf-8",
+            env=env["ENV"],
         ).strip()
     except (subprocess.CalledProcessError, OSError):
         print_warning("Couldn't parse CXX environment variable to infer compiler version.")

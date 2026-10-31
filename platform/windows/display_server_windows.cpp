@@ -8164,7 +8164,8 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 	wc.lpszMenuName = nullptr;
 	wc.lpszClassName = L"Engine";
 
-	if (!RegisterClassExW(&wc)) {
+	// The process-local class survives DisplayServer teardown during fallback.
+	if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
 		r_error = ERR_UNAVAILABLE;
 		return;
 	}

@@ -184,7 +184,8 @@ def get_tools(env: "SConsEnvironment"):
 def get_opts():
     from SCons.Variables import BoolVariable, EnumVariable
 
-    mingw = os.getenv("MINGW_PREFIX", "")
+    # Resolve environment prefixes after the compiler and target architecture are known.
+    mingw = ""
 
     # Dependencies folder.
     deps_folder = os.getenv("LOCALAPPDATA")
@@ -645,24 +646,66 @@ def tempfile_arg_esc_func(arg):
     return WINPATHSEP_RE.sub(r"/\1", arg)
 
 
+def validate_mingw_target(env: "SConsEnvironment"):
+    for key in ("CC", "CXX", "AR", "RANLIB", "RC"):
+        if env[key] in (None, "None", ""):
+            print_error(f"Missing MinGW tool {key}. Set mingw_prefix to a complete toolchain root for {env['arch']}.")
+            sys.exit(255)
+    try:
+        target = subprocess.check_output(
+            [env["CXX"], "-dumpmachine"], env=env["ENV"], text=True, stderr=subprocess.STDOUT, timeout=15
+        ).strip()
+    except (OSError, subprocess.SubprocessError) as error:
+        print_error(
+            f"Cannot run MinGW compiler {env['CXX']}: {error}. Install a compiler package for the build host; the target architecture may differ."
+        )
+        sys.exit(255)
+    cpu = {"x86_32": "i[3-6]86", "x86_64": "x86_64", "arm32": "armv7", "arm64": "aarch64"}[env["arch"]]
+    if not re.fullmatch(f"{cpu}-w64-(mingw32|windows-gnu)", target):
+        print_error(
+            f"MinGW compiler targets '{target}', but arch={env['arch']} was requested. Use the matching target-prefixed compiler from LLVM-MinGW, or a matching MSYS2 toolchain."
+        )
+        sys.exit(255)
+
+
 def configure_mingw(env: "SConsEnvironment"):
+    from SCons.Script import ARGUMENTS
+
+    family = "LLVM" if env["use_llvm"] else "GCC"
+    prefix_variable = f"MINGW_{family}_{env['arch'].upper()}_PREFIX"
+    if "mingw_prefix" not in ARGUMENTS and not env["mingw_prefix"]:
+        env["mingw_prefix"] = os.getenv(prefix_variable, "") or os.getenv("MINGW_PREFIX", "")
+    if env["mingw_prefix"] and not os.path.isdir(os.path.join(env["mingw_prefix"], "bin")):
+        print_error(
+            f"Invalid MinGW root '{env['mingw_prefix']}'. Set mingw_prefix or {prefix_variable} to a directory containing bin."
+        )
+        sys.exit(255)
+
+    if env["arch"] in ("arm32", "arm64") and not env["use_llvm"]:
+        print_error(
+            "MinGW GCC cannot target Windows ARM. Use use_llvm=yes and an LLVM-MinGW package containing the ARM target libraries."
+        )
+        sys.exit(255)
+
     if os.getenv("MSYSTEM") == "MSYS":
         print_error(
             "Running from base MSYS2 console/environment, use target specific environment instead (e.g., mingw32, mingw64, clang32, clang64)."
         )
         sys.exit(255)
 
-    if (env_arch := detect_build_env_arch()) and env["arch"] != env_arch:
+    if (env_arch := detect_build_env_arch()) and env["arch"] != env_arch and not env["mingw_prefix"]:
         print_error(
             f"Arch argument ({env['arch']}) is not matching MSYS2 console/environment that is being used to run SCons ({env_arch}).\n"
-            "Run SCons again without arch argument (example: scons p=windows) and SCons will attempt to detect what MSYS2 compiler will be executed and inform you."
+            "Use a matching environment, or set mingw_prefix to a cross-toolchain root with the requested target drivers."
         )
         sys.exit(255)
 
     if not try_cmd("gcc --version", env["mingw_prefix"], env["arch"]) and not try_cmd(
         "clang --version", env["mingw_prefix"], env["arch"]
     ):
-        print_error("No valid compilers found, use MINGW_PREFIX environment variable to set MinGW path.")
+        print_error(
+            f"No runnable MinGW compiler found. Set mingw_prefix or {prefix_variable} to a toolchain built for the host CPU and containing the requested target drivers."
+        )
         sys.exit(255)
 
     # Workaround for MinGW. See:
@@ -689,7 +732,10 @@ def configure_mingw(env: "SConsEnvironment"):
         env["use_llvm"] = True
 
     if env["use_llvm"] and not try_cmd("clang --version", env["mingw_prefix"], env["arch"]):
-        env["use_llvm"] = False
+        print_error(
+            f"LLVM-MinGW was requested, but Clang is unavailable. Set mingw_prefix or {prefix_variable} to the matching LLVM-MinGW root; use use_llvm=no to select GCC."
+        )
+        sys.exit(255)
 
     if not env["use_llvm"] and try_cmd("gcc --version", env["mingw_prefix"], env["arch"], True):
         print("Detected GCC to be a wrapper for Clang.")
@@ -741,6 +787,7 @@ def configure_mingw(env: "SConsEnvironment"):
         env.Append(ASFLAGS=["-c"])
 
     env["RC"] = get_detected(env, "windres")
+    validate_mingw_target(env)
     ARCH_TARGETS = {
         "x86_32": "pe-i386",
         "x86_64": "pe-x86-64",

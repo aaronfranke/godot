@@ -189,21 +189,25 @@ class EditorHelp : public VBoxContainer {
 	inline static String doc_version_hash;
 	inline static Thread worker_thread;
 	inline static Thread loader_thread; // Only load scripts here to avoid deadlocking with main thread.
+	inline static SafeFlag script_doc_loader_done = SafeFlag(false);
+	inline static SafeFlag script_doc_cleanup_started = SafeFlag(false);
+	inline static Vector<String> script_doc_paths;
+	inline static LocalVector<DocData::ClassDoc> loaded_script_docs;
 
 	inline static SafeFlag _script_docs_loaded = SafeFlag(false);
 	inline static LocalVector<DocData::ClassDoc> _docs_to_add;
 	inline static LocalVector<String> _docs_to_remove;
 	inline static LocalVector<String> _docs_to_remove_by_path;
 
-	static void _wait_for_thread(Thread &p_thread = worker_thread);
+	static void _wait_for_thread();
 	static void _load_doc_thread(void *p_udata);
 	static void _gen_doc_thread(void *p_udata);
 	static void _gen_extensions_docs();
 	static void _process_postponed_docs();
 	static void _load_script_doc_cache_thread(void *p_udata);
 	static void _regen_script_doc_thread(void *p_udata);
-	static void _finish_regen_script_doc_thread(void *p_udata);
-	static void _reload_scripts_documentation(EditorFileSystemDirectory *p_dir);
+	static void _finish_regen_script_doc();
+	static void _collect_script_paths(EditorFileSystemDirectory *p_dir);
 	static void _delete_script_doc_cache();
 	static void _compute_doc_version_hash();
 
@@ -225,6 +229,7 @@ protected:
 
 public:
 	static void generate_doc(bool p_use_cache = true, bool p_use_script_cache = true);
+	static void finish_doc_threads();
 	static void cleanup_doc();
 	static void load_script_doc_cache();
 	static void regenerate_script_doc_cache();

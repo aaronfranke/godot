@@ -15,7 +15,8 @@ def make_icu_data(target, source, env):
 #include <unicode/uversion.h>
 
 extern "C" U_EXPORT const size_t U_ICUDATA_SIZE = {len(buffer)};
-extern "C" U_EXPORT const unsigned char U_ICUDATA_ENTRY_POINT[] = {{
+// ICU requires at least 8-byte alignment and recommends 16, including with LTO.
+extern "C" alignas(16) U_EXPORT const unsigned char U_ICUDATA_ENTRY_POINT[] = {{
 	{methods.format_buffer(buffer, 1)}
 }};
 """)

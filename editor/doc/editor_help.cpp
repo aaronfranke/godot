@@ -40,6 +40,7 @@
 #include "core/io/resource_saver.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "core/object/message_queue.h"
 #include "core/object/script_language.h"
 #include "core/os/keyboard.h"
 #include "core/os/os.h"
@@ -62,6 +63,7 @@
 #include "editor/themes/editor_theme_manager.h"
 #include "scene/gui/line_edit.h"
 #include "servers/display/display_server.h"
+#include "servers/rendering/rendering_server.h"
 
 #include "modules/modules_enabled.gen.h" // For gdscript, mono.
 
@@ -3018,9 +3020,13 @@ void EditorHelp::_add_text(const String &p_bbcode) {
 	_add_text_to_rt(p_bbcode, class_desc, this, edited_class);
 }
 
-void EditorHelp::_wait_for_thread(Thread &p_thread) {
-	if (p_thread.is_started()) {
-		p_thread.wait_to_finish();
+void EditorHelp::_wait_for_thread() {
+	if (worker_thread.is_started()) {
+		worker_thread.wait_to_finish();
+	}
+	// The loader may still need main-thread ResourceLoader work. Only join it once loading is done.
+	if (script_doc_loader_done.is_set()) {
+		_finish_regen_script_doc();
 	}
 }
 
@@ -3156,6 +3162,10 @@ void EditorHelp::_gen_doc_thread(void *p_udata) {
 }
 
 void EditorHelp::_gen_extensions_docs() {
+	if (script_doc_cleanup_started.is_set()) {
+		return;
+	}
+
 	doc->generate((DocTools::GENERATE_FLAG_SKIP_BASIC_TYPES | DocTools::GENERATE_FLAG_EXTENSION_CLASSES_ONLY));
 
 	// Append extra doc data, as it gets overridden by the generation step.
@@ -3168,6 +3178,10 @@ static void _load_script_doc_cache(bool p_changes) {
 }
 
 void EditorHelp::load_script_doc_cache() {
+	if (script_doc_cleanup_started.is_set()) {
+		return;
+	}
+
 	if (!ProjectSettings::get_singleton()->is_project_loaded()) {
 		print_verbose("Skipping loading script doc cache since no project is open.");
 		return;
@@ -3242,60 +3256,83 @@ static void _regenerate_script_doc_cache(bool p_changes) {
 }
 
 void EditorHelp::regenerate_script_doc_cache() {
+	if (script_doc_cleanup_started.is_set()) {
+		return;
+	}
+
 	if (EditorFileSystem::get_singleton()->is_scanning()) {
 		// Wait until EditorFileSystem scanning is complete to use updated filesystem structure.
 		EditorFileSystem::get_singleton()->connect(SNAME("sources_changed"), callable_mp_static(_regenerate_script_doc_cache), CONNECT_ONE_SHOT);
 		return;
 	}
 
-	_wait_for_thread(worker_thread);
-	_wait_for_thread(loader_thread);
-	loader_thread.start(_regen_script_doc_thread, EditorFileSystem::get_singleton()->get_filesystem());
+	_wait_for_thread();
+	if (loader_thread.is_started()) {
+		return; // Regeneration is already in progress.
+	}
+
+	_script_docs_loaded.clear();
+	script_doc_loader_done.clear();
+	_docs_to_add.clear();
+	_docs_to_remove.clear();
+	_docs_to_remove_by_path.clear();
+	// Snapshot paths on the main thread; later filesystem scans may replace the directory tree.
+	_collect_script_paths(EditorFileSystem::get_singleton()->get_filesystem());
+	loader_thread.start(_regen_script_doc_thread, nullptr);
 }
 
-// Runs on worker_thread since it writes to DocData.
-void EditorHelp::_finish_regen_script_doc_thread(void *p_udata) {
+// Finish on the main thread, which owns both Thread objects and can safely merge script docs.
+void EditorHelp::_finish_regen_script_doc() {
+	if (!loader_thread.is_started() || !script_doc_loader_done.is_set()) {
+		return; // A deferred completion may already have been handled by a documentation query or cleanup.
+	}
+	if (worker_thread.is_started()) {
+		worker_thread.wait_to_finish();
+	}
 	loader_thread.wait_to_finish();
-	_process_postponed_docs();
-	_script_docs_loaded.set();
+	script_doc_loader_done.clear();
+	script_doc_paths.clear();
+	if (!script_doc_cleanup_started.is_set()) {
+		for (const DocData::ClassDoc &cd : loaded_script_docs) {
+			doc->add_doc(cd);
+		}
+		_process_postponed_docs();
+		_script_docs_loaded.set();
+	}
+	// Canceled regeneration must not mark a partial script cache as complete.
+	loaded_script_docs.clear();
 
 	OS::get_singleton()->benchmark_end_measure("EditorHelp", "Generate Script Documentation");
 }
 
-// Runs on loader_thread since _reload_scripts_documentation calls ResourceLoader::load().
-// Avoids deadlocks of worker_thread needing main thread for load task dispatching, but main thread waiting on worker_thread.
+// ResourceLoader may require main-thread work, so do not block documentation queries on this thread.
 void EditorHelp::_regen_script_doc_thread(void *p_udata) {
 	OS::get_singleton()->benchmark_begin_measure("EditorHelp", "Generate Script Documentation");
 
-	EditorFileSystemDirectory *dir = static_cast<EditorFileSystemDirectory *>(p_udata);
-	_script_docs_loaded.set_to(false);
-
-	// Ignore changes from filesystem scan since script docs will be now.
-	_docs_to_add.clear();
-	_docs_to_remove.clear();
-	_docs_to_remove_by_path.clear();
-
-	_reload_scripts_documentation(dir);
-
-	// All ResourceLoader::load() calls are done, so we can no longer deadlock with main thread.
-	// Switch to back to worker_thread from loader_thread to resynchronize access to DocData.
-	worker_thread.start(_finish_regen_script_doc_thread, nullptr);
-}
-
-void EditorHelp::_reload_scripts_documentation(EditorFileSystemDirectory *p_dir) {
-	// Recursively force compile all scripts, which should generate their documentation.
-	for (int i = 0; i < p_dir->get_subdir_count(); i++) {
-		_reload_scripts_documentation(p_dir->get_subdir(i));
+	for (const String &path : script_doc_paths) {
+		if (script_doc_cleanup_started.is_set()) {
+			break;
+		}
+		Ref<Script> scr = ResourceLoader::load(path);
+		if (scr.is_valid()) {
+			for (const DocData::ClassDoc &cd : scr->get_documentation()) {
+				loaded_script_docs.push_back(cd);
+			}
+		}
 	}
 
+	// Publish results without starting or joining another Thread from this callback.
+	script_doc_loader_done.set();
+	callable_mp_static(&EditorHelp::_finish_regen_script_doc).call_deferred();
+}
+
+void EditorHelp::_collect_script_paths(EditorFileSystemDirectory *p_dir) {
+	for (int i = 0; i < p_dir->get_subdir_count(); i++) {
+		_collect_script_paths(p_dir->get_subdir(i));
+	}
 	for (int i = 0; i < p_dir->get_file_count(); i++) {
 		if (ClassDB::is_parent_class(p_dir->get_file_type(i), SNAME("Script"))) {
-			Ref<Script> scr = ResourceLoader::load(p_dir->get_file_path(i));
-			if (scr.is_valid()) {
-				for (const DocData::ClassDoc &cd : scr->get_documentation()) {
-					_docs_to_add.push_back(cd);
-				}
-			}
+			script_doc_paths.push_back(p_dir->get_file_path(i));
 		}
 	}
 }
@@ -3307,6 +3344,7 @@ void EditorHelp::_delete_script_doc_cache() {
 }
 
 void EditorHelp::save_script_doc_cache() {
+	_wait_for_thread();
 	if (!_script_docs_loaded.is_set()) {
 		print_verbose("Script docs haven't been properly loaded or regenerated, so don't save them to disk.");
 		return;
@@ -3327,6 +3365,10 @@ void EditorHelp::save_script_doc_cache() {
 }
 
 void EditorHelp::generate_doc(bool p_use_cache, bool p_use_script_cache) {
+	if (script_doc_cleanup_started.is_set()) {
+		return;
+	}
+
 	doc_generation_count++;
 	OS::get_singleton()->benchmark_begin_measure("EditorHelp", vformat("Generate Documentation (Run %d)", doc_generation_count));
 
@@ -3444,8 +3486,23 @@ Dictionary EditorHelp::get_state() {
 	return state;
 }
 
-void EditorHelp::cleanup_doc() {
+void EditorHelp::finish_doc_threads() {
+	script_doc_cleanup_started.set();
 	_wait_for_thread();
+	while (loader_thread.is_started()) {
+		// A load can be waiting for deferred resource connections or rendering commands.
+		// Keep those progressing before joining, while the editor's dependencies are still alive.
+		MessageQueue::get_main_singleton()->flush();
+		RenderingServer::get_singleton()->sync();
+		_wait_for_thread();
+		if (loader_thread.is_started()) {
+			OS::get_singleton()->delay_usec(1000);
+		}
+	}
+}
+
+void EditorHelp::cleanup_doc() {
+	finish_doc_threads();
 	memdelete(doc);
 	doc = nullptr;
 }

@@ -104,15 +104,16 @@ void NetSocketWinSock::make_default() {
 	ERR_FAIL_COND(_create != nullptr);
 
 	WSADATA data;
-	WSAStartup(MAKEWORD(2, 2), &data);
+	const int error = WSAStartup(MAKEWORD(2, 2), &data);
+	ERR_FAIL_COND_MSG(error != 0, vformat("Could not initialize Winsock (error %d).", error));
 	_create = _create_func;
 }
 
 void NetSocketWinSock::cleanup() {
-	ERR_FAIL_COND(_create == nullptr);
-
-	WSACleanup();
-	_create = nullptr;
+	if (_create) {
+		_create = nullptr;
+		WSACleanup();
+	}
 }
 
 NetSocketWinSock::NetSocketWinSock() {
