@@ -165,8 +165,10 @@ if env["d3d12"]:
 
 if not env.msvc:
     if env["debug_symbols"]:
+        env.Depends(prog, env.Value(bool(env["separate_debug_symbols"])))
         env.AddPostAction(prog, env.Run(platform_windows_builders.make_debug_mingw))
         if env["windows_subsystem"] == "gui":
+            env_wrap.Depends(prog_wrap, env_wrap.Value(bool(env["separate_debug_symbols"])))
             env.AddPostAction(prog_wrap, env.Run(platform_windows_builders.make_debug_mingw))
 
 env.platform_sources += sources

@@ -20,9 +20,11 @@ Use `target=template_debug` for a debug template or `target=editor` for an edito
 
 ## Rendering
 
-Compatibility (OpenGL 3.3) is enabled by default on x86 and arm64 and supports separate-thread rendering. Select `gl_compatibility` as the rendering method. The graphics driver must provide OpenGL 3.3. For a dedicated headless build, use `opengl3=no`.
+Compatibility (OpenGL 3.3) and [Fixed Function](../../drivers/fixed_function/README.md) are enabled by default on x86 and arm64. Select `gl_compatibility` or `fixed_function` as the rendering method. Compatibility can fall back to an available Fixed Function backend on the main rendering thread. Separate-thread rendering is available only with Compatibility.
 
-arm32 defaults to a headless build because Windows RT has no system OpenGL implementation. Windowed builds require `opengl3=yes` and a compatible graphics implementation.
+D3D9 is enabled by default on every architecture, and OpenGL1 on x86 and arm64; D3D7 and D3D3 Software are optional x86_32 backends. For a dedicated headless build, use `opengl3=no d3d7=no d3d9=no opengl1=no d3d3_software=no`.
+
+arm32 defaults to Fixed Function with native D3D9 because Windows RT has no system OpenGL implementation. Compatibility and OpenGL1 require a compatible graphics implementation.
 
 See the [shared display limitations](../../drivers/win_legacy/nt/display/README.md) for window and input restrictions.
 
