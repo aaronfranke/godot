@@ -192,7 +192,7 @@ if env["builtin_zstd"]:
         "decompress/zstd_decompress.c",
     ]
     if (
-        env["platform"] in ["android", "ios", "linuxbsd", "macos", "windows", "win_nt6"]
+        env["platform"] in ["android", "ios", "linuxbsd", "macos", "windows", "win_nt5", "win_nt6"]
         and env["arch"] == "x86_64"
         and not env.msvc
     ):
