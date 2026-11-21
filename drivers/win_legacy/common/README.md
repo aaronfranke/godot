@@ -1,7 +1,8 @@
-# Windows 9x and NT shared runtime code
+# Windows 9x and NT shared code
 
-This folder contains runtime code shared by all legacy Windows targets: 9x, NT4, NT5, and NT6. Editor-side packaging lives in `../export/` and also builds on other host operating systems.
+This folder contains runtime and build code shared by all legacy Windows targets: 9x, NT4, NT5, and NT6. Editor-side packaging lives in `../export/` and also builds on other host operating systems.
 
+- `build_helpers.py` provides shared compiler discovery and validation.
 - `audio/` contains WaveOut playback, capture, and device routing.
 - `input/` contains WinMM (Windows Multimedia) joypad/controller polling and mapping.
 - `display/` contains native icon and cursor bitmap construction and optional DPI awareness for modern hosts.

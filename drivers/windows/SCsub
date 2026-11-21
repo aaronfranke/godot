@@ -3,7 +3,7 @@ from misc.utility.scons_hints import *
 
 Import("env")
 
-if env["platform"] == "win_nt6":
+if env["platform"] in ("win_nt5", "win_nt6"):
     # Legacy Windows platforms may provide their own filesystem, IP,
     # and thread implementations, but may share modern Winsock and pipes.
     env.add_source_files(env.drivers_sources, "net_socket_winsock.cpp")

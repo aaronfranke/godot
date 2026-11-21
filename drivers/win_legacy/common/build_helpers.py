@@ -131,6 +131,8 @@ def configure_mingw_tools(env, arch):
 
 def validate_toolchain(env, arch):
     """Reject unsupported selections without invoking compiler executables."""
+    if env["platform"] == "win_nt5" and arch not in ("x86_32", "x86_64"):
+        fail("win_nt5 supports arch=x86_32 or arch=x86_64. Use win_nt6 for ARM targets.")
     if arch not in ("x86_32", "x86_64", "arm32", "arm64"):
         fail(f"{env['platform']} does not support architecture {arch}. Use x86_32, x86_64, arm32, or arm64.")
     if env.get("arch") and env["arch"] != arch:
@@ -139,6 +141,8 @@ def validate_toolchain(env, arch):
         fail("LLVM builds require LLVM-MinGW, not clang-cl: use use_mingw=yes.")
     if arch in ("arm32", "arm64") and not env.get("use_llvm", False):
         fail(f"{env['platform']} {arch} requires LLVM-MinGW: use use_mingw=yes use_llvm=yes and MINGW_LLVM_{arch.upper()}_PREFIX.")
+    if env.get("use_llvm", False) and env["platform"] == "win_nt5":
+        fail("win_nt5 does not yet support LLVM-MinGW. Use use_llvm=no with a qualified MSVCRT/POSIX GCC toolchain.")
 
 
 def get_tools(env):

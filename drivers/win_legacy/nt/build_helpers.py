@@ -106,6 +106,9 @@ def configure(env, minimum):
     env.msvc = "mingw" not in env["TOOLS"]
     if env.msvc:
         env.Append(CPPDEFINES=["TYPED_METHOD_BIND"])
+        if minimum < 0x0600:
+            # Mbed TLS's MSVC path otherwise requires Vista's inet_pton.
+            env.Append(CPPDEFINES=["MBEDTLS_TEST_SW_INET_PTON"])
         env.Append(CCFLAGS=["/MT" if env["use_static_cpp"] else "/MD", "/utf-8", "/bigobj", "/fp:strict"])
         subsystem = "WINDOWS" if env["win_legacy_windowed"] else "CONSOLE"
         env.Append(LINKFLAGS=[f"/SUBSYSTEM:{subsystem}", "/STACK:8388608", "/INCREMENTAL:NO"])
