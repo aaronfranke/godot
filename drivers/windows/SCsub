@@ -3,4 +3,10 @@ from misc.utility.scons_hints import *
 
 Import("env")
 
-env.add_source_files(env.drivers_sources, "*.cpp")
+if env["platform"] == "win_nt6":
+    # Legacy Windows platforms may provide their own filesystem, IP,
+    # and thread implementations, but may share modern Winsock and pipes.
+    env.add_source_files(env.drivers_sources, "net_socket_winsock.cpp")
+    env.add_source_files(env.drivers_sources, "file_access_windows_pipe.cpp")
+else:
+    env.add_source_files(env.drivers_sources, "*.cpp")

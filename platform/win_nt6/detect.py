@@ -1,6 +1,7 @@
 import os
 import sys
 
+from drivers.win_legacy.nt import build_helpers as nt_build
 from methods import print_error, print_warning
 from platform_methods import validate_arch
 
@@ -19,7 +20,7 @@ def get_name():
 
 
 def can_build():
-    return False
+    return os.name == "nt"
 
 
 def get_opts():
@@ -33,36 +34,52 @@ def get_opts():
         ),
         BoolVariable(
             "use_mingw",
-            "Use MinGW GCC instead of MSVC. Strongly recommended for compatibility with old Windows.",
+            "Use MinGW instead of MSVC. Strongly recommended for compatibility with old Windows.",
             True,
         ),
-        ("mingw_prefix", "Path to the MinGW-w64 MSVCRT toolchain root", os.getenv("MINGW_PREFIX", "")),
+        ("mingw_prefix", "MinGW-w64 toolchain root (overrides environment discovery)", ""),
+        BoolVariable("use_llvm", "Use LLVM-MinGW (required for ARM)", '${arch in ("arm32", "arm64")}'),
         BoolVariable("use_static_cpp", "Link the compiler runtime statically", True),
     ]
 
 
 def get_flags():
-    return {"arch": "x86_64"}
+    return nt_build.get_flags("x86_64", opengl3='${arch != "arm32"}')
+
+
+def get_tools(env):
+    return nt_build.get_tools(env)
 
 
 def configure(env):
-    validate_arch(env["arch"], get_name(), ["x86_32", "x86_64", "arm32", "arm64"])
+    arch = env["arch"]
+    validate_arch(arch, get_name(), ["x86_32", "x86_64", "arm32", "arm64"])
+    if env["rendering_device"]:
+        _fail(f"{env['platform']} currently supports Compatibility or headless rendering.")
     # 0x0601 = Windows 7, 0x0602 = Windows 8, 0x0603 = Windows 8.1.
     # 0x0A00 = Both Windows 10 and Windows 11 (Microsoft failed at counting).
-    minimum_int = {"arm32": 0x0602, "arm64": 0x0A00}.get(env["arch"], 0x0601)
+    minimum_int = {"arm32": 0x0602, "arm64": 0x0A00}.get(arch, 0x0601)
     target_win_version_int = minimum_int
     if env["target_win_version"] == "auto":
         env["target_win_version"] = f"0x{minimum_int:04x}"
-        target_win_version_int = minimum_int
     else:
         try:
             target_win_version_int = int(env["target_win_version"], 0)
         except ValueError:
             _fail("target_win_version must be 'auto' or a numeric Windows NT version such as 0x0601.")
         if target_win_version_int < minimum_int:
-            _fail(f"Target Windows NT version too low for `win_nt6` {env['arch']}; minimum is {minimum_int:#06x}.")
+            too_low_msg = "Target Windows NT version too low for `win_nt6` "
+            too_low_msg += f"{env['arch']}; minimum is {hex(minimum_int)}."
+            if arch in ("x86_32", "x86_64"):
+                too_low_msg += " Consider using `platform=win_nt5` instead."
+            _fail(too_low_msg)
         elif target_win_version_int > 0x0A00:
             print_warning(
                 "Target Windows NT version is higher than expected. Consider using the modern `platform=windows` instead."
             )
+
+    # Copy the validated target version to the environment, and configure with it.
     env["target_win_version_int"] = target_win_version_int
+    if env["target_win_version"] == "auto":
+        env["target_win_version"] = f"0x{target_win_version_int:04x}"
+    nt_build.configure(env, target_win_version_int)
