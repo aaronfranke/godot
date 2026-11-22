@@ -40,7 +40,7 @@ LRESULT CALLBACK MIDIDriverWinMidi::_window_proc(const HWND p_window, const UINT
 		SetWindowLongPtrW(p_window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
 	} else if (p_message == MM_MIM_DATA) {
 		MIDIDriverWinMidi *const driver = reinterpret_cast<MIDIDriverWinMidi *>(GetWindowLongPtrW(p_window, GWLP_USERDATA));
-		if (driver) {
+		if (driver != nullptr) {
 			driver->_read(reinterpret_cast<HMIDIIN>(p_wparam), uint32_t(p_lparam));
 		}
 		return 0;
@@ -59,7 +59,7 @@ void MIDIDriverWinMidi::_read(const HMIDIIN p_handle, const uint32_t p_message) 
 }
 
 Error MIDIDriverWinMidi::open() {
-	if (_message_window) {
+	if (_message_window != nullptr) {
 		return OK;
 	}
 	const UINT count = midiInGetNumDevs();
@@ -112,7 +112,7 @@ PoolStringArray MIDIDriverWinMidi::get_connected_inputs() {
 }
 
 void MIDIDriverWinMidi::close() {
-	if (!_message_window) {
+	if (_message_window == nullptr) {
 		return;
 	}
 	SetWindowLongPtrW(_message_window, GWLP_USERDATA, 0);

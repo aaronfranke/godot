@@ -12,7 +12,7 @@ int main()
 {
 	int argc = 0;
 	wchar_t **const argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-	if (!argv || argc == 0) {
+	if (argv == nullptr || argc == 0) {
 		LocalFree(argv);
 		return EXIT_FAILURE;
 	}

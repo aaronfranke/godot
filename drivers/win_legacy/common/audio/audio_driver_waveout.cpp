@@ -48,10 +48,10 @@ MMRESULT AudioDriverWaveOut::_open_playback(Playback *&r_playback, const UINT p_
 }
 
 Error AudioDriverWaveOut::_close_playback(Playback *&r_playback) {
-	if (!r_playback) {
+	if (r_playback == nullptr) {
 		return OK;
 	}
-	if (r_playback->device) {
+	if (r_playback->device != nullptr) {
 		waveOutReset(r_playback->device);
 		for (WAVEHDR &header : r_playback->headers) {
 			if (header.dwFlags & WHDR_PREPARED) {
@@ -76,7 +76,7 @@ Error AudioDriverWaveOut::init() {
 	// A single consumer checks buffer ownership before waiting on this event.
 	// The event is unnamed, so the ANSI entry point also serves Windows 9x.
 	_event = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-	if (!_event) {
+	if (_event == nullptr) {
 		return ERR_CANT_CREATE;
 	}
 
@@ -117,11 +117,11 @@ bool AudioDriverWaveOut::_change_output_device() {
 	}
 	_output_device_pending = false;
 	const WaveDevice device = _find_device(_requested_output_device, false);
-	if ((device.name == _output_device && _playback) || _close_playback(_retired_playback) != OK) {
+	if ((device.name == _output_device && _playback != nullptr) || _close_playback(_retired_playback) != OK) {
 		return false;
 	}
 	MMRESULT result = _open_playback(_retired_playback, device.id, _mix_rate);
-	if (result == MMSYSERR_ALLOCATED && _playback) {
+	if (result == MMSYSERR_ALLOCATED && _playback != nullptr) {
 		// Some legacy drivers allow only one playback handle, even for the mapper
 		// and its named device. Close first, and restore the old route on failure.
 		const WaveDevice previous = _find_device(_output_device, false);
@@ -157,7 +157,7 @@ bool AudioDriverWaveOut::_change_output_device() {
 }
 
 void AudioDriverWaveOut::start() {
-	if (_playback && !_thread.is_started()) {
+	if (_playback != nullptr && !_thread.is_started()) {
 		_thread.start(_thread_callback, this);
 	}
 }
@@ -214,7 +214,7 @@ float AudioDriverWaveOut::get_latency() {
 }
 
 void AudioDriverWaveOut::finish() {
-	if (!_event) {
+	if (_event == nullptr) {
 		return;
 	}
 	_stop.set();

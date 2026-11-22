@@ -97,7 +97,7 @@ BOOL WINAPI WindowsLegacyConsoleWrapper::_console_control(const DWORD p_event) {
 		case CTRL_LOGOFF_EVENT:
 		case CTRL_SHUTDOWN_EVENT:
 			// The GUI child has no console and cannot receive console control events.
-			if (_process) {
+			if (_process != nullptr) {
 				TerminateProcess(_process, 0xC000013A); // STATUS_CONTROL_C_EXIT.
 			}
 			return TRUE;
@@ -194,7 +194,7 @@ DWORD WindowsLegacyConsoleWrapper::run() {
 	if (console_input) {
 		DWORD thread_id = 0;
 		const HANDLE input_thread = CreateThread(nullptr, 0, _forward_input, nullptr, 0, &thread_id);
-		if (!input_thread) {
+		if (input_thread == nullptr) {
 			const DWORD error = GetLastError();
 			TerminateProcess(_process, EXIT_FAILURE);
 			fprintf(stderr, "Could not forward console input (Windows error %lu).\n", error);

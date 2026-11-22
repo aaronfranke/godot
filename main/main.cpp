@@ -73,6 +73,10 @@
 #include "servers/register_server_types.h"
 #include "servers/visual_server_callbacks.h"
 
+#if defined(WINDOWS_ENABLED) && defined(FIXED_FUNCTION_ENABLED)
+#include "drivers/fixed_function/windows/fixed_function_windows.h"
+#endif // defined(WINDOWS_ENABLED) && defined(FIXED_FUNCTION_ENABLED)
+
 #ifdef TOOLS_ENABLED
 #include "editor/doc/doc_data.h"
 #include "editor/doc/doc_data_class_path.gen.h"
@@ -619,6 +623,10 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 					}
 				}
 
+#if defined(WINDOWS_ENABLED) && defined(FIXED_FUNCTION_ENABLED)
+				// A known but uncompiled FF API follows the host's Automatic chain.
+				found = found || FixedFunctionWindows::is_driver_name(video_driver);
+#endif // defined(WINDOWS_ENABLED) && defined(FIXED_FUNCTION_ENABLED)
 				if (!found) {
 					OS::get_singleton()->print("Unknown video driver '%s', aborting.\nValid options are ", video_driver.utf8().get_data());
 
@@ -1187,24 +1195,21 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 
 	GLOBAL_DEF_RST("rendering/quality/driver/driver_name", "GLES3");
 	{
-		// Collect enabled video drivers. Group the OpenGL choices first, with GLES2 and GLES3 at the top.
-		Vector<String> video_drivers;
+		Vector<String> available;
 		for (int i = 0; i < OS::get_singleton()->get_video_driver_count(); i++) {
-			String driver = OS::get_singleton()->get_video_driver_name(i);
-			if (driver == "GLES2") {
-				video_drivers.insert(0, driver);
-			} else if (driver == "GLES3") {
-				const int position = !video_drivers.empty() && video_drivers[0] == "GLES2" ? 1 : 0;
-				video_drivers.insert(position, driver);
-			} else if (driver == "OpenGL1") {
-				int position = 0;
-				while (position < video_drivers.size() && (video_drivers[position] == "GLES2" || video_drivers[position] == "GLES3")) {
-					position++;
-				}
-				video_drivers.insert(position, driver);
-			} else {
-				video_drivers.push_back(driver);
+			available.push_back(OS::get_singleton()->get_video_driver_name(i));
+		}
+		// Display order is independent of host-dependent startup preference.
+		const char *const order[] = { "GLES2", "GLES3", "FixedFunction", "D3D9", "OpenGL1", "D3D7", "D3D3 Software" };
+		Vector<String> video_drivers;
+		for (unsigned int i = 0; i < sizeof(order) / sizeof(order[0]); i++) {
+			if (available.find(order[i]) >= 0) {
+				video_drivers.push_back(order[i]);
+				available.erase(order[i]);
 			}
+		}
+		for (int i = 0; i < available.size(); i++) {
+			video_drivers.push_back(available[i]);
 		}
 		ProjectSettings::get_singleton()->set_custom_property_info("rendering/quality/driver/driver_name", PropertyInfo(Variant::STRING, "rendering/quality/driver/driver_name", PROPERTY_HINT_ENUM, String(",").join(video_drivers)));
 	}
@@ -1325,7 +1330,29 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 	}
 
 	if (video_driver_idx < 0) {
-		video_driver_idx = 0;
+#ifdef FIXED_FUNCTION_ENABLED
+		// An unavailable saved backend (e.g. D3D7 in an x86_64 build) should keep
+		// using Fixed Function. Unknown command-line choices were rejected above.
+		const String fixed_function_drivers[] = { "FixedFunction", "D3D9", "OpenGL1", "D3D7", "D3D3 Software" };
+		for (unsigned int i = 0; i < sizeof(fixed_function_drivers) / sizeof(fixed_function_drivers[0]); i++) {
+			if (video_driver != fixed_function_drivers[i]) {
+				continue;
+			}
+			for (unsigned int fallback = 0; fallback < sizeof(fixed_function_drivers) / sizeof(fixed_function_drivers[0]) && video_driver_idx < 0; fallback++) {
+				for (int driver = 0; driver < OS::get_singleton()->get_video_driver_count(); driver++) {
+					if (fixed_function_drivers[fallback] == OS::get_singleton()->get_video_driver_name(driver)) {
+						video_driver_idx = driver;
+						WARN_PRINT(vformat("Fixed Function driver '%s' is unavailable in this build. Using '%s' for this run.", video_driver, fixed_function_drivers[fallback]));
+						break;
+					}
+				}
+			}
+			break;
+		}
+#endif // FIXED_FUNCTION_ENABLED
+		if (video_driver_idx < 0) {
+			video_driver_idx = 0;
+		}
 	}
 
 	if (audio_driver == "") { // specified in project.godot

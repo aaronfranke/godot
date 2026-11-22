@@ -5,7 +5,7 @@
 #include <string.h>
 
 void DisplayServerWindowsNT::clipboard_set(const String &p_text) {
-	if (!_window) {
+	if (_window == nullptr) {
 		return;
 	}
 
@@ -16,7 +16,7 @@ void DisplayServerWindowsNT::clipboard_set(const String &p_text) {
 	ERR_FAIL_NULL_MSG(data, "Could not allocate clipboard text.");
 
 	void *const destination = GlobalLock(data);
-	if (!destination) {
+	if (destination == nullptr) {
 		GlobalFree(data);
 		ERR_FAIL_MSG("Could not lock clipboard text.");
 	}
@@ -36,16 +36,16 @@ void DisplayServerWindowsNT::clipboard_set(const String &p_text) {
 }
 
 String DisplayServerWindowsNT::clipboard_get() const {
-	if (!_window || !OpenClipboard(_window)) {
+	if (_window == nullptr || !OpenClipboard(_window)) {
 		return String();
 	}
 
 	String text;
 	// Windows synthesizes Unicode text from CF_TEXT and CF_OEMTEXT.
 	const HGLOBAL data = GetClipboardData(CF_UNICODETEXT);
-	if (data) {
+	if (data != nullptr) {
 		const WCHAR *const source = static_cast<const WCHAR *>(GlobalLock(data));
-		if (source) {
+		if (source != nullptr) {
 			const SIZE_T units = MIN(GlobalSize(data) / sizeof(WCHAR), SIZE_T(INT_MAX - 1));
 			text = String(source, int(units));
 			GlobalUnlock(data);

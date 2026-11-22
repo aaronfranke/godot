@@ -54,7 +54,7 @@ String OS_WindowsNT::get_system_dir(SystemDir p_dir, bool) const {
 			constexpr DWORD KNOWN_FOLDER_DONT_VERIFY = 0x4000;
 			PWSTR path = nullptr;
 			String downloads;
-			if (SHGetKnownFolderPath(DOWNLOADS_FOLDER_ID, KNOWN_FOLDER_DONT_VERIFY, nullptr, &path) == S_OK && path) {
+			if (SHGetKnownFolderPath(DOWNLOADS_FOLDER_ID, KNOWN_FOLDER_DONT_VERIFY, nullptr, &path) == S_OK && path != nullptr) {
 				downloads = String(path).replace("\\", "/");
 			}
 			CoTaskMemFree(path);

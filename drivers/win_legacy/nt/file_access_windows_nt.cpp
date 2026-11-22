@@ -112,7 +112,7 @@ String FileAccessWindowsNT::get_path_absolute() const {
 }
 
 void FileAccessWindowsNT::close() {
-	if (_file) {
+	if (_file != nullptr) {
 		const bool safe_save = !_pending_save.empty();
 		if (safe_save && !_write_failed && !FlushFileBuffers(_file)) {
 			_write_failed = true;
@@ -127,7 +127,7 @@ void FileAccessWindowsNT::close() {
 				_error = ERR_FILE_CANT_WRITE;
 				_pending_save = String();
 				_write_failed = false;
-				if (close_fail_notify) {
+				if (close_fail_notify != nullptr) {
 					close_fail_notify(_absolute_path);
 				}
 				_eof = false;
@@ -146,7 +146,7 @@ bool FileAccessWindowsNT::_set_file_pointer(const HANDLE p_file, const LARGE_INT
 }
 
 bool FileAccessWindowsNT::_seek(const int64_t p_offset, const uint32_t p_origin) const {
-	if (!_file) {
+	if (_file == nullptr) {
 		_error = ERR_UNCONFIGURED;
 		return false;
 	}
@@ -175,7 +175,7 @@ void FileAccessWindowsNT::seek_end(int64_t p_position) {
 
 uint64_t FileAccessWindowsNT::get_position() const {
 	LARGE_INTEGER position;
-	if (!_file || !_set_file_pointer(_file, {}, &position, FILE_CURRENT)) {
+	if (_file == nullptr || !_set_file_pointer(_file, {}, &position, FILE_CURRENT)) {
 		_error = _file ? ERR_FILE_CANT_READ : ERR_UNCONFIGURED;
 		return 0;
 	}
@@ -184,7 +184,7 @@ uint64_t FileAccessWindowsNT::get_position() const {
 
 uint64_t FileAccessWindowsNT::get_len() const {
 	LARGE_INTEGER length;
-	if (!_file || !GetFileSizeEx(_file, &length)) {
+	if (_file == nullptr || !GetFileSizeEx(_file, &length)) {
 		_error = _file ? ERR_FILE_CANT_READ : ERR_UNCONFIGURED;
 		return 0;
 	}
@@ -207,7 +207,7 @@ uint8_t FileAccessWindowsNT::get_8() const {
 
 uint64_t FileAccessWindowsNT::get_buffer(uint8_t *p_dst, uint64_t p_length) const {
 	ERR_FAIL_COND_V(!p_dst && p_length != 0, uint64_t(-1));
-	if (!_file) {
+	if (_file == nullptr) {
 		_error = ERR_UNCONFIGURED;
 		return uint64_t(-1);
 	}
@@ -238,7 +238,7 @@ void FileAccessWindowsNT::store_8(uint8_t p_value) {
 
 void FileAccessWindowsNT::store_buffer(const uint8_t *p_src, uint64_t p_length) {
 	ERR_FAIL_COND(!p_src && p_length != 0);
-	if (!_file) {
+	if (_file == nullptr) {
 		_error = ERR_UNCONFIGURED;
 		return;
 	}
@@ -258,7 +258,7 @@ void FileAccessWindowsNT::store_buffer(const uint8_t *p_src, uint64_t p_length) 
 }
 
 void FileAccessWindowsNT::flush() {
-	if (!_file || !FlushFileBuffers(_file)) {
+	if (_file == nullptr || !FlushFileBuffers(_file)) {
 		_write_failed |= _file != nullptr;
 		_error = _file ? ERR_FILE_CANT_WRITE : ERR_UNCONFIGURED;
 	}

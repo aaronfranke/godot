@@ -76,7 +76,7 @@ Error EditorExportPlatformWindowsLegacy::prepare_template(const Ref<EditorExport
 }
 
 bool EditorExportPlatformWindowsLegacy::_get_resource_export_option_visibility(const EditorExportPreset *const p_preset, const String &p_option, const Map<StringName, Variant> &p_options) const {
-	if (p_preset && p_option.begins_with("application/") && p_option != "application/modify_resources") {
+	if (p_preset != nullptr && p_option.begins_with("application/") && p_option != "application/modify_resources") {
 		return p_preset->get("application/modify_resources");
 	}
 	return EditorExportPlatformPC::get_option_visibility(p_preset, p_option, p_options);
@@ -181,7 +181,7 @@ Error EditorExportPlatformWindowsLegacy::_write_zip(const String &p_payload, con
 	io.alloc_mem = zipio_alloc;
 	io.free_mem = zipio_free;
 	const zipFile archive = zipOpen2_64(p_archive.utf8().get_data(), APPEND_STATUS_CREATE, nullptr, &io);
-	if (!archive) {
+	if (archive == nullptr) {
 		return ERR_CANT_CREATE;
 	}
 
@@ -189,7 +189,7 @@ Error EditorExportPlatformWindowsLegacy::_write_zip(const String &p_payload, con
 	for (int i = 0; i < files.size() && error == OK; ++i) {
 		const String &name = files[i];
 		FileAccessRef source = FileAccess::open(p_payload.plus_file(name), FileAccess::READ);
-		if (!source) {
+		if (source == nullptr) {
 			error = ERR_CANT_OPEN;
 			break;
 		}

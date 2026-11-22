@@ -103,7 +103,7 @@ class WindowsLegacyIconResource {
 
 	Error _load_ico(const String &p_path) {
 		FileAccessRef file = FileAccess::open(p_path, FileAccess::READ);
-		if (!file) {
+		if (file == nullptr) {
 			return ERR_FILE_CANT_OPEN;
 		}
 		const uint64_t length = file->get_len();
@@ -328,7 +328,7 @@ Error WindowsLegacyResourceModifier::modify(const Ref<EditorExportPreset> &p_pre
 
 	const LPCWSTR path = p_executable.c_str();
 	const HMODULE module = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_AS_DATAFILE);
-	if (!module) {
+	if (module == nullptr) {
 		r_message = vformat(TTR("Could not inspect the executable resources (Windows error %d)."), uint32_t(GetLastError()));
 		return ERR_FILE_CANT_OPEN;
 	}
@@ -337,7 +337,7 @@ Error WindowsLegacyResourceModifier::modify(const Ref<EditorExportPreset> &p_pre
 	FreeLibrary(module);
 
 	const HANDLE update = BeginUpdateResourceW(path, FALSE);
-	if (!update) {
+	if (update == nullptr) {
 		r_message = vformat(TTR("Could not open the executable for resource editing (Windows error %d)."), uint32_t(GetLastError()));
 		return ERR_FILE_CANT_WRITE;
 	}

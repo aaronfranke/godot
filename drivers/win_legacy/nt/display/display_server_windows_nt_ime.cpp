@@ -73,7 +73,7 @@ void DisplayServerWindowsNT::_update_ime_position() {
 }
 
 void DisplayServerWindowsNT::ime_set_active(const bool p_active) {
-	if (!_ime_context || _ime_active == p_active) {
+	if (_ime_context == nullptr || _ime_active == p_active) {
 		return;
 	}
 	_ime_active = p_active;

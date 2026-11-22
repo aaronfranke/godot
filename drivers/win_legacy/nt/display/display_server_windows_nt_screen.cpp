@@ -51,7 +51,7 @@ int DisplayServerWindowsNT::get_current_screen() const {
 void DisplayServerWindowsNT::set_current_screen(const int p_screen) {
 	const HMONITOR current = _get_monitor(-1);
 	const HMONITOR target = _get_monitor(p_screen);
-	if (!target || target == current || is_minimized()) {
+	if (target == nullptr || target == current || is_minimized()) {
 		return;
 	}
 	if (_fullscreen) {
@@ -86,7 +86,7 @@ Size2i DisplayServerWindowsNT::get_screen_size(const int p_screen) const {
 
 int DisplayServerWindowsNT::get_screen_dpi() const {
 	const HDC dc = GetDC(nullptr);
-	if (!dc) {
+	if (dc == nullptr) {
 		return 96;
 	}
 	const int dpi = GetDeviceCaps(dc, LOGPIXELSX);

@@ -1615,7 +1615,7 @@ void _OS::_bind_methods() {
 	const int driver_count = os->get_video_driver_count();
 	for (int driver = 0; driver < driver_count; driver++) {
 		const char *const enum_name = os->get_video_driver_enum_name(driver);
-		if (enum_name) {
+		if (enum_name != nullptr) {
 			ClassDB::bind_integer_constant(get_class_static(), "VideoDriver", enum_name, driver);
 		}
 	}

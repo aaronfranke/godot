@@ -90,6 +90,12 @@ def get_opts():
         BoolVariable("separate_debug_symbols", "Create a separate file containing debugging symbols", False),
         ("msvc_version", "MSVC version to use. Ignored if VCINSTALLDIR is set in shell env.", None),
         BoolVariable("use_mingw", "Use the Mingw compiler, even if MSVC is installed.", False),
+        BoolVariable(
+            "d3d3_software", "Build the Fixed Function Direct3D 3 software device backend (x86_32 only)", False
+        ),
+        BoolVariable("d3d7", "Build the Fixed Function Direct3D 7 device backend (x86_32 only)", False),
+        BoolVariable("d3d9", "Build the Fixed Function Direct3D 9 device backend", False),
+        BoolVariable("opengl1", "Build the experimental Fixed Function OpenGL 1.1 device backend", False),
         BoolVariable("use_llvm", "Use the LLVM compiler", '${arch == "arm64"}'),
         BoolVariable("use_static_cpp", "Link MinGW/MSVC C++ runtime libraries statically", True),
         BoolVariable("use_asan", "Use address sanitizer (ASAN)", False),
@@ -503,6 +509,8 @@ def configure(env):
         env["bits"] = "64"
         if not env["use_mingw"]:
             windows_build.fail("Windows ARM64 requires LLVM-MinGW: use use_mingw=yes use_llvm=yes.")
+        if env["d3d7"] or env["d3d3_software"]:
+            windows_build.fail("D3D7 and D3D3 Software are x86_32-only; disable them for ARM64.")
     minimum = 0x0A00 if env["arch"] == "arm64" else 0x0601
     if env["target_win_version"] == "auto":
         env["target_win_version"] = f"0x{minimum:04X}"

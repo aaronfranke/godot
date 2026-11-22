@@ -15,7 +15,7 @@ void WindowsLegacyWindow::initialize_dpi_awareness() {
 	if (!per_monitor) {
 		typedef BOOL(WINAPI * SetDPIAwareFunction)();
 		const auto set_dpi_aware = reinterpret_cast<SetDPIAwareFunction>(reinterpret_cast<void *>(GetProcAddress(user32, "SetProcessDPIAware")));
-		if (set_dpi_aware) {
+		if (set_dpi_aware != nullptr) {
 			set_dpi_aware();
 		}
 	}

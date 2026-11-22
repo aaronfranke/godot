@@ -25,7 +25,7 @@ class NativePromptWindowsNT {
 		const HWND control = CreateWindowExW(p_ex_style, p_class, p_text, WS_CHILD | WS_VISIBLE | p_style,
 				p_rect.position.x, p_rect.position.y, p_rect.size.x, p_rect.size.y, p_dialog,
 				reinterpret_cast<HMENU>(INT_PTR(p_id)), instance, nullptr);
-		if (control) {
+		if (control != nullptr) {
 			SendMessageW(control, WM_SETFONT, SendMessageW(p_dialog, WM_GETFONT, 0, 0), FALSE);
 		}
 		return control;
@@ -51,7 +51,7 @@ class NativePromptWindowsNT {
 		}
 
 		const HDC dc = GetDC(p_dialog);
-		if (!dc) {
+		if (dc == nullptr) {
 			return false;
 		}
 		const HGDIOBJ previous_font = SelectObject(dc, reinterpret_cast<HFONT>(SendMessageW(p_dialog, WM_GETFONT, 0, 0)));
@@ -94,7 +94,7 @@ class NativePromptWindowsNT {
 			} else {
 				label = _create_control(p_dialog, L"Static", reinterpret_cast<LPCWSTR>(_description.c_str()), SS_LEFT | SS_NOPREFIX, rect, 0);
 			}
-			if (!label) {
+			if (label == nullptr) {
 				return false;
 			}
 			y += text_block;
@@ -102,7 +102,7 @@ class NativePromptWindowsNT {
 		HWND focus = nullptr;
 		if (_text_input) {
 			focus = _create_control(p_dialog, L"Edit", reinterpret_cast<LPCWSTR>(_existing_text.c_str()), WS_TABSTOP | ES_AUTOHSCROLL, Rect2i(margin, y, width, button_height), TEXT_ID, WS_EX_CLIENTEDGE);
-			if (!focus) {
+			if (focus == nullptr) {
 				return false;
 			}
 			y += input_block;
@@ -119,12 +119,12 @@ class NativePromptWindowsNT {
 			const String &caption = _buttons[i];
 			const Rect2i rect(x, y + (i / columns) * (button_height + gap), button_width, button_height);
 			const HWND button = _create_control(p_dialog, L"Button", reinterpret_cast<LPCWSTR>(caption.c_str()), WS_TABSTOP | (i == 0 ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON), rect, id);
-			if (!button) {
+			if (button == nullptr) {
 				return false;
 			}
 			if (i == 0) {
 				SendMessageW(p_dialog, DM_SETDEFID, id, 0);
-				if (!focus) {
+				if (focus == nullptr) {
 					focus = button;
 				}
 			}
@@ -193,7 +193,7 @@ public:
 			return ERR_CANT_CREATE;
 		}
 		Object *callback = ObjectDB::get_instance(callback_id);
-		if (callback && !p_callback.empty()) {
+		if (callback != nullptr && !p_callback.empty()) {
 			// Godot 3.x uses deferred Object callbacks; text callbacks receive success and text.
 			if (_text_input) {
 				callback->call_deferred(p_callback, result == IDOK, _text);

@@ -11,10 +11,10 @@ struct ProcessOutputWindowsNT {
 	HANDLE null_device = INVALID_HANDLE_VALUE;
 
 	~ProcessOutputWindowsNT() {
-		if (read) {
+		if (read != nullptr) {
 			CloseHandle(read);
 		}
-		if (write) {
+		if (write != nullptr) {
 			CloseHandle(write);
 		}
 		if (null_device != INVALID_HANDLE_VALUE) {
@@ -68,7 +68,7 @@ Error OS_WindowsNT::_append_process_output(String &r_output, Mutex *const p_mute
 			decoded[size] = 0;
 		}
 	}
-	if (p_mutex) {
+	if (p_mutex != nullptr) {
 		const MutexLock lock(*p_mutex);
 		r_output += decoded;
 	} else {
@@ -128,7 +128,7 @@ Error OS_WindowsNT::execute(const String &p_path, const List<String> &p_argument
 	startup.cb = sizeof(startup);
 	PROCESS_INFORMATION process = {};
 	ProcessOutputWindowsNT output;
-	if (p_blocking && r_pipe) {
+	if (p_blocking && r_pipe != nullptr) {
 		// CreateProcess inherits every inheritable handle. Serialize the creation of child pipe ends.
 		const MutexLock lock(_process_launch_mutex);
 		ERR_FAIL_COND_V(!CreatePipe(&output.read, &output.write, nullptr, 0), ERR_CANT_FORK);
@@ -161,14 +161,14 @@ Error OS_WindowsNT::execute(const String &p_path, const List<String> &p_argument
 			CloseHandle(previous->get());
 		}
 		_child_processes.insert(process.dwProcessId, process.hProcess);
-		if (r_child_id) {
+		if (r_child_id != nullptr) {
 			*r_child_id = process.dwProcessId;
 		}
 		return OK;
 	}
 
 	Error error = OK;
-	if (output.read) {
+	if (output.read != nullptr) {
 		const int CHUNK_SIZE = 4096;
 		Vector<char> bytes;
 		int pending = 0;
@@ -212,7 +212,7 @@ Error OS_WindowsNT::execute(const String &p_path, const List<String> &p_argument
 	DWORD exit_code = 0;
 	if (WaitForSingleObject(process.hProcess, INFINITE) != WAIT_OBJECT_0 || !GetExitCodeProcess(process.hProcess, &exit_code)) {
 		error = FAILED;
-	} else if (r_exitcode) {
+	} else if (r_exitcode != nullptr) {
 		*r_exitcode = int(exit_code);
 	}
 	CloseHandle(process.hProcess);
@@ -231,7 +231,7 @@ Error OS_WindowsNT::kill(const ProcessID &p_pid) {
 		return OK;
 	}
 	const HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, DWORD(p_pid));
-	if (!process) {
+	if (process == nullptr) {
 		return FAILED;
 	}
 	const bool terminated = TerminateProcess(process, 0);
@@ -242,7 +242,7 @@ Error OS_WindowsNT::kill(const ProcessID &p_pid) {
 bool OS_WindowsNT::is_process_running(const ProcessID &p_pid) const {
 	const MutexLock lock(_process_mutex);
 	auto *child = _child_processes.find(p_pid);
-	if (!child) {
+	if (child == nullptr) {
 		return false;
 	}
 	if (WaitForSingleObject(child->get(), 0) == WAIT_TIMEOUT) {

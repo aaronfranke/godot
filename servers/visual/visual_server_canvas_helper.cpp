@@ -105,7 +105,7 @@ void MultiRect::add_rect(RID p_canvas_item, const Rect2 &p_rect, RID p_texture, 
 }
 
 void MultiRect::draw_font_glyph(MultiRect *p_batch, RID p_canvas_item, const Rect2 &p_rect, RID p_texture, const Rect2 &p_source, const Color &p_modulate) {
-	if (p_batch) {
+	if (p_batch != nullptr) {
 		p_batch->add_rect(p_canvas_item, p_rect, p_texture, p_source, p_modulate, false, RID(), false, true);
 		return;
 	}

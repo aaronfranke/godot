@@ -24,7 +24,7 @@ Error OS_WindowsNT::open_dynamic_library(const String p_path, void *&r_library_h
 	DWORD flags = 0;
 	if (p_also_set_library_path) {
 		// Detect support for the safer search flags, including on systems where it was added by an update.
-		if (GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "AddDllDirectory")) {
+		if (GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "AddDllDirectory") != nullptr) {
 			flags = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS;
 		} else {
 			flags = LOAD_WITH_ALTERED_SEARCH_PATH;
@@ -32,7 +32,7 @@ Error OS_WindowsNT::open_dynamic_library(const String p_path, void *&r_library_h
 	}
 	const String native_path = PathWindowsNT::to_native(path);
 	r_library_handle = LoadLibraryExW(native_path.c_str(), nullptr, flags);
-	if (!r_library_handle) {
+	if (r_library_handle == nullptr) {
 		const uint32_t error = GetLastError();
 		ERR_FAIL_V_MSG(ERR_CANT_OPEN, vformat("Could not load dynamic library \"%s\" (Windows error %d).", path, error));
 	}
@@ -48,7 +48,7 @@ Error OS_WindowsNT::get_dynamic_library_symbol_handle(void *p_library_handle, co
 	ERR_FAIL_NULL_V(p_library_handle, ERR_INVALID_PARAMETER);
 	const CharString name = p_name.utf8();
 	r_symbol_handle = reinterpret_cast<void *>(GetProcAddress(static_cast<HMODULE>(p_library_handle), name.get_data()));
-	if (!r_symbol_handle) {
+	if (r_symbol_handle == nullptr) {
 		if (!p_optional) {
 			const uint32_t error = GetLastError();
 			ERR_FAIL_V_MSG(ERR_CANT_RESOLVE, vformat("Could not resolve dynamic library symbol \"%s\" (Windows error %d).", p_name, error));

@@ -4,7 +4,7 @@
 #include "drivers/win_legacy/nt/os/os_windows_nt.h"
 
 void OS_WindowsNT::set_clipboard(const String &p_text) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->clipboard_set(p_text);
 	} else {
 		OS::set_clipboard(p_text);
@@ -24,13 +24,13 @@ Error OS_WindowsNT::dialog_input_text(String p_title, String p_description, Stri
 }
 
 void OS_WindowsNT::set_ime_active(bool p_active) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->ime_set_active(p_active);
 	}
 }
 
 void OS_WindowsNT::set_ime_position(const Point2 &p_position) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->ime_set_position(p_position);
 	}
 }
@@ -56,7 +56,7 @@ int OS_WindowsNT::keyboard_get_current_layout() const {
 }
 
 void OS_WindowsNT::keyboard_set_current_layout(int p_index) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->keyboard_set_current_layout(p_index);
 	}
 }
@@ -74,13 +74,13 @@ uint32_t OS_WindowsNT::keyboard_get_scancode_from_physical(uint32_t p_scancode) 
 }
 
 void OS_WindowsNT::set_icon(const Ref<Image> &p_icon) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_icon(p_icon);
 	}
 }
 
 void OS_WindowsNT::set_native_icon(const String &p_filename) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_native_icon(p_filename);
 	}
 }
@@ -90,7 +90,7 @@ Size2 OS_WindowsNT::get_real_window_size() const {
 }
 
 void OS_WindowsNT::set_window_size(const Size2 p_size) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_size(p_size);
 	}
 }
@@ -100,7 +100,7 @@ Size2 OS_WindowsNT::get_min_window_size() const {
 }
 
 void OS_WindowsNT::set_min_window_size(const Size2 p_size) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_min_size(p_size);
 	}
 }
@@ -110,7 +110,7 @@ Size2 OS_WindowsNT::get_max_window_size() const {
 }
 
 void OS_WindowsNT::set_max_window_size(const Size2 p_size) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_max_size(p_size);
 	}
 }
@@ -120,19 +120,19 @@ Point2 OS_WindowsNT::get_window_position() const {
 }
 
 void OS_WindowsNT::set_window_position(const Point2 &p_position) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_position(p_position);
 	}
 }
 
 void OS_WindowsNT::set_window_mouse_passthrough(const PoolVector2Array &p_region) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_mouse_passthrough(p_region);
 	}
 }
 
 void OS_WindowsNT::set_window_minimized(bool p_enabled) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_minimized(p_enabled);
 	}
 }
@@ -142,7 +142,7 @@ bool OS_WindowsNT::is_window_minimized() const {
 }
 
 void OS_WindowsNT::set_window_maximized(bool p_enabled) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_maximized(p_enabled);
 	}
 }
@@ -156,19 +156,19 @@ bool OS_WindowsNT::is_window_focused() const {
 }
 
 void OS_WindowsNT::request_attention() {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->request_attention();
 	}
 }
 
 void OS_WindowsNT::move_window_to_foreground() {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->move_to_foreground();
 	}
 }
 
 void OS_WindowsNT::set_borderless_window(bool p_enabled) {
-	if (_display && _display->set_windowed_frame(p_enabled, _video_mode.resizable)) {
+	if (_display != nullptr && _display->set_windowed_frame(p_enabled, _video_mode.resizable)) {
 		_video_mode.borderless_window = p_enabled;
 	}
 }
@@ -178,13 +178,13 @@ bool OS_WindowsNT::get_borderless_window() {
 }
 
 void OS_WindowsNT::set_window_resizable(bool p_enabled) {
-	if (_display && _display->set_windowed_frame(_video_mode.borderless_window, p_enabled)) {
+	if (_display != nullptr && _display->set_windowed_frame(_video_mode.borderless_window, p_enabled)) {
 		_video_mode.resizable = p_enabled;
 	}
 }
 
 void OS_WindowsNT::set_window_fullscreen(bool p_enabled) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_fullscreen(p_enabled);
 	}
 }
@@ -198,7 +198,7 @@ bool OS_WindowsNT::is_window_use_nonexclusive_fullscreen() const {
 }
 
 void OS_WindowsNT::set_window_always_on_top(bool p_enabled) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_always_on_top(p_enabled);
 	}
 }
@@ -216,7 +216,7 @@ int OS_WindowsNT::get_current_screen() const {
 }
 
 void OS_WindowsNT::set_current_screen(int p_screen) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_current_screen(p_screen);
 	}
 }
@@ -238,13 +238,13 @@ float OS_WindowsNT::get_screen_refresh_rate(int p_screen) const {
 }
 
 void OS_WindowsNT::set_keep_screen_on(bool p_enabled) {
-	if (!_display || _display->set_keep_screen_on(p_enabled)) {
+	if (_display == nullptr || _display->set_keep_screen_on(p_enabled)) {
 		OS::set_keep_screen_on(p_enabled);
 	}
 }
 
 void OS_WindowsNT::set_mouse_mode(MouseMode p_mode) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_mouse_mode(p_mode);
 	}
 }
@@ -254,7 +254,7 @@ OS::MouseMode OS_WindowsNT::get_mouse_mode() const {
 }
 
 void OS_WindowsNT::set_cursor_shape(CursorShape p_shape) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->cursor_set_shape(p_shape);
 	}
 }
@@ -264,13 +264,13 @@ OS::CursorShape OS_WindowsNT::get_cursor_shape() const {
 }
 
 void OS_WindowsNT::set_custom_mouse_cursor(const RES &p_cursor, CursorShape p_shape, const Vector2 &p_hotspot) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->cursor_set_custom_image(p_cursor, p_shape, p_hotspot);
 	}
 }
 
 void OS_WindowsNT::warp_mouse_position(const Point2 &p_position) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->warp_mouse_position(p_position);
 	}
 }
@@ -283,37 +283,37 @@ void *OS_WindowsNT::get_native_handle(int p_handle_type) {
 }
 
 void OS_WindowsNT::force_process_input() {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->process_events();
 	}
 }
 
 void OS_WindowsNT::_set_use_vsync(bool p_enable) {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_use_vsync(p_enable);
 	}
 }
 
 void OS_WindowsNT::process_and_drop_events() {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->process_and_drop_events();
 	}
 }
 
 void OS_WindowsNT::make_rendering_thread() {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->make_rendering_thread();
 	}
 }
 
 void OS_WindowsNT::release_rendering_thread() {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->release_rendering_thread();
 	}
 }
 
 void OS_WindowsNT::swap_buffers() {
-	if (_display) {
+	if (_display != nullptr) {
 		_display->swap_buffers();
 	}
 }

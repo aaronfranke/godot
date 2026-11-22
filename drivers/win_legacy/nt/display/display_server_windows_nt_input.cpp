@@ -10,12 +10,12 @@
 
 void DisplayServerWindowsNT::_handle_file_drop(const WPARAM p_drop) {
 	const HDROP drop = reinterpret_cast<HDROP>(p_drop);
-	if (!drop) {
+	if (drop == nullptr) {
 		return;
 	}
 
 	Vector<String> paths;
-	if (_main_loop) {
+	if (_main_loop != nullptr) {
 		const UINT count = DragQueryFileW(drop, 0xffffffff, nullptr, 0);
 		Vector<WCHAR> path;
 		for (UINT i = 0; i < count; ++i) {
@@ -29,7 +29,7 @@ void DisplayServerWindowsNT::_handle_file_drop(const WPARAM p_drop) {
 		}
 	}
 	DragFinish(drop);
-	if (!paths.empty() && _main_loop) {
+	if (!paths.empty() && _main_loop != nullptr) {
 		_main_loop->drop_files(paths, 0);
 	}
 }

@@ -8,7 +8,7 @@
 
 IP_Address IPWindowsNT::_ip_from_sockaddr(const sockaddr *const p_address, const size_t p_length) {
 	IP_Address ip;
-	if (!p_address || p_length < sizeof(sockaddr)) {
+	if (p_address == nullptr || p_length < sizeof(sockaddr)) {
 		return ip;
 	}
 	if (p_address->sa_family == AF_INET && p_length >= sizeof(sockaddr_in)) {
@@ -31,10 +31,10 @@ void IPWindowsNT::_resolve_hostname(List<IP_Address> &r_addresses, const String 
 		hints.ai_family = AF_INET6;
 	}
 	PADDRINFOA results = nullptr;
-	if (getaddrinfo(hostname.get_data(), nullptr, &hints, &results) == 0 && results) {
+	if (getaddrinfo(hostname.get_data(), nullptr, &hints, &results) == 0 && results != nullptr) {
 		for (const ADDRINFOA *entry = results; entry; entry = entry->ai_next) {
 			const IP_Address ip = _ip_from_sockaddr(entry->ai_addr, entry->ai_addrlen);
-			if (ip.is_valid() && !r_addresses.find(ip)) {
+			if (ip.is_valid() && (r_addresses.find(ip) == nullptr)) {
 				r_addresses.push_back(ip);
 			}
 		}

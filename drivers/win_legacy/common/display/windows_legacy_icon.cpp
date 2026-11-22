@@ -21,12 +21,12 @@ HICON WindowsLegacyIcon::create(const Ref<Image> &p_image, const Point2i *const 
 
 	void *color_data = nullptr;
 	const HBITMAP color = CreateDIBSection(nullptr, &color_info, DIB_RGB_COLORS, &color_data, nullptr, 0);
-	if (!color) {
+	if (color == nullptr) {
 		return nullptr;
 	}
 	void *mask_data = nullptr;
 	const HBITMAP mask = CreateDIBSection(nullptr, reinterpret_cast<BITMAPINFO *>(&mask_info), DIB_RGB_COLORS, &mask_data, nullptr, 0);
-	if (!mask) {
+	if (mask == nullptr) {
 		DeleteObject(color);
 		return nullptr;
 	}

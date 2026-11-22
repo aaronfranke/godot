@@ -68,7 +68,7 @@ String AudioDriverWaveOut::get_device() {
 
 void AudioDriverWaveOut::set_device(String p_name) {
 	const MutexLock lock(_mutex);
-	if (_event && !_stop.is_set()) {
+	if (_event != nullptr && !_stop.is_set()) {
 		_requested_output_device = p_name;
 		_output_device_pending = true;
 		SetEvent(_event);

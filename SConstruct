@@ -472,6 +472,11 @@ if selected_platform in platform_list:
     # are actually handled to change compile options, etc.
     detect.configure(env)
 
+    # Configure renderer defines before source environments are cloned.
+    from drivers.fixed_function.core import build_helpers as fixed_function_build
+
+    fixed_function_build.configure(env)
+
     # Needs to happen after configure to handle "auto".
     if env["lto"] != "none":
         print("Using LTO: " + env["lto"])

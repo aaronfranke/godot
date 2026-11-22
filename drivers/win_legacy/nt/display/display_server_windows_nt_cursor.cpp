@@ -30,7 +30,7 @@ HCURSOR DisplayServerWindowsNT::_get_system_cursor(const OS::CursorShape p_shape
 }
 
 void DisplayServerWindowsNT::_destroy_custom_cursor(const HCURSOR p_cursor) {
-	if (p_cursor) {
+	if (p_cursor != nullptr) {
 		if (GetCursor() == p_cursor) {
 			SetCursor(_get_system_cursor(OS::CURSOR_ARROW));
 		}
@@ -49,7 +49,7 @@ void DisplayServerWindowsNT::_apply_mouse_cursor() {
 
 void DisplayServerWindowsNT::_update_mouse_cursor() {
 	POINT position;
-	if (_window && GetCursorPos(&position) && _get_client_rect().has_point(Point2i(position.x, position.y)) && WindowFromPoint(position) == _window) {
+	if (_window != nullptr && GetCursorPos(&position) && _get_client_rect().has_point(Point2i(position.x, position.y)) && WindowFromPoint(position) == _window) {
 		_apply_mouse_cursor();
 	}
 }

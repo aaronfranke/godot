@@ -8,7 +8,7 @@
 extern "C" void WINAPI windows_nt6_get_system_time(const LPFILETIME p_time) {
 	typedef void(WINAPI * SystemTimeFunction)(LPFILETIME);
 	static const auto precise_time = reinterpret_cast<SystemTimeFunction>(reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetSystemTimePreciseAsFileTime")));
-	if (precise_time) {
+	if (precise_time != nullptr) {
 		precise_time(p_time);
 	} else {
 		GetSystemTimeAsFileTime(p_time);

@@ -19,6 +19,7 @@
 #include "drivers/unix/net_socket_posix.h"
 #include "main/input_default.h"
 #include "main/main.h"
+#include "scene/main/scene_tree.h"
 #include "servers/audio_server.h"
 #include "servers/visual/visual_server_raster.h"
 #include "servers/visual/visual_server_wrap_mt.h"
@@ -80,37 +81,55 @@ Error OS_WindowsNT::initialize(const VideoMode &p_desired, int p_video_driver, i
 			ERR_FAIL_V_MSG(ERR_UNAVAILABLE, "Legacy Windows requires an opaque window.");
 		}
 		const int requested_driver = _video_driver;
-		Vector<int> candidates;
-		candidates.push_back(requested_driver);
-		for (int driver = 0; driver < windowed_drivers; ++driver) {
-			if (driver == requested_driver) {
-				continue;
+		const String requested = DisplayServerWindowsNT::get_driver_name(requested_driver);
+		Vector<String> candidates;
+		if (DisplayServerWindowsNT::is_gl_driver(requested_driver)) {
+			candidates.push_back(requested);
+			const bool allow_gles2 = bool(GLOBAL_GET("rendering/quality/driver/fallback_to_gles2")) || Engine::get_singleton()->is_editor_hint();
+			if (requested_driver == 0 && allow_gles2) {
+				candidates.push_back("GLES2");
 			}
-			if (DisplayServerWindowsNT::is_gl_driver(driver)) {
-				// Keep 3.x's GLES3-to-GLES2 fallback policy.
-				const bool allow_gles2 = bool(GLOBAL_GET("rendering/quality/driver/fallback_to_gles2")) || Engine::get_singleton()->is_editor_hint();
-				if (requested_driver != 0 || driver != 1 || !allow_gles2) {
-					continue;
-				}
-			}
-			candidates.push_back(driver);
 		}
+#ifdef FIXED_FUNCTION_ENABLED
+		const Vector<String> fixed_drivers = FixedFunctionWindows::get_fallback_drivers(DisplayServerWindowsNT::is_gl_driver(requested_driver) ? String("FixedFunction") : requested);
+		for (int i = 0; i < fixed_drivers.size(); i++) {
+			candidates.push_back(fixed_drivers[i]);
+		}
+#endif // FIXED_FUNCTION_ENABLED
 		Error error = ERR_UNAVAILABLE;
 		for (int i = 0; i < candidates.size(); ++i) {
-			const int driver = candidates[i];
+			int driver = -1;
+			for (int available = 0; available < windowed_drivers; available++) {
+				if (candidates[i] == DisplayServerWindowsNT::get_driver_name(available)) {
+					driver = available;
+					break;
+				}
+			}
+			if (driver < 0) {
+				continue;
+			}
+			if (!DisplayServerWindowsNT::is_gl_driver(driver) && get_render_thread_mode() == RENDER_SEPARATE_THREAD) {
+				continue; // Fixed Function keeps native work on the main thread.
+			}
 			_display = _create_display();
 			error = _display->initialize(p_desired, driver, *_input);
 			if (error == OK) {
 				_video_driver = driver;
 				_initialize_visual_server();
+				error = _display->get_initialization_error();
 			}
+#ifdef FIXED_FUNCTION_ENABLED
+			if (error == OK && !DisplayServerWindowsNT::is_gl_driver(driver) && FixedFunctionWindows::defer_main_window_only_driver(candidates, i, requested, _display->supports_render_targets())) {
+				error = ERR_UNAVAILABLE;
+			}
+#endif // FIXED_FUNCTION_ENABLED
 			if (error == OK) {
-				if (driver != requested_driver) {
+				if (driver != requested_driver && requested != "FixedFunction") {
 					WARN_PRINT(vformat("Video driver '%s' is unavailable. Using '%s' for this run.", DisplayServerWindowsNT::get_driver_name(requested_driver), DisplayServerWindowsNT::get_driver_name(driver)));
 				}
 				break;
 			}
-			if (_visual_server) {
+			if (_visual_server != nullptr) {
 				_visual_server->finish();
 				memdelete(_visual_server);
 				_visual_server = nullptr;
@@ -119,7 +138,7 @@ Error OS_WindowsNT::initialize(const VideoMode &p_desired, int p_video_driver, i
 			memdelete(_display);
 			_display = nullptr;
 		}
-		if (!_display) {
+		if (_display == nullptr) {
 			memdelete(_input);
 			_input = nullptr;
 			ERR_FAIL_V_MSG(error, "Could not initialize an available Windows NT rendering driver.");
@@ -146,7 +165,7 @@ void OS_WindowsNT::set_main_loop(MainLoop *p_main_loop) {
 }
 
 void OS_WindowsNT::delete_main_loop() {
-	if (_main_loop) {
+	if (_main_loop != nullptr) {
 		memdelete(_main_loop);
 		_main_loop = nullptr;
 	}
@@ -155,23 +174,23 @@ void OS_WindowsNT::delete_main_loop() {
 void OS_WindowsNT::finalize() {
 #ifdef WIN_LEGACY_WINDOWED_ENABLED
 	_midi_driver.close();
-	if (_display) {
+	if (_display != nullptr) {
 		_display->stop_events();
 	}
 #endif // WIN_LEGACY_WINDOWED_ENABLED
 	delete_main_loop();
-	if (_visual_server) {
+	if (_visual_server != nullptr) {
 		_visual_server->finish();
 		memdelete(_visual_server);
 		_visual_server = nullptr;
 	}
 #ifdef WIN_LEGACY_WINDOWED_ENABLED
-	if (_display) {
+	if (_display != nullptr) {
 		memdelete(_display);
 		_display = nullptr;
 	}
 #endif // WIN_LEGACY_WINDOWED_ENABLED
-	if (_input) {
+	if (_input != nullptr) {
 		memdelete(_input);
 		_input = nullptr;
 	}
@@ -204,7 +223,14 @@ void OS_WindowsNT::run() {
 	ERR_FAIL_NULL(_main_loop);
 	_main_loop->init();
 #ifdef WIN_LEGACY_WINDOWED_ENABLED
-	if (_display) {
+	if (_display != nullptr) {
+		if (_display->should_render_directly_to_window()) {
+			SceneTree *const tree = Object::cast_to<SceneTree>(_main_loop);
+			if (tree != nullptr) {
+				// Use the full window buffer when offscreen rendering is unavailable or would downscale the main UI.
+				tree->get_root()->set_use_render_direct_to_screen(true);
+			}
+		}
 		_display->show(*_main_loop);
 		while (!_display->is_quit_requested()) {
 			_display->process_events();
@@ -236,9 +262,9 @@ String OS_WindowsNT::get_name() const {
 void OS_WindowsNT::alert(const String &p_alert, const String &p_title) {
 #ifdef WIN_LEGACY_WINDOWED_ENABLED
 	// Showing a modal box from a worker can block while it disables the owner.
-	if (Thread::get_caller_id() == Thread::get_main_id() && _display) {
+	if (Thread::get_caller_id() == Thread::get_main_id() && _display != nullptr) {
 		const HWND owner = _display->get_window();
-		if (owner && MessageBoxW(owner, p_alert.c_str(), p_title.c_str(), MB_OK | MB_ICONEXCLAMATION)) {
+		if (owner != nullptr && MessageBoxW(owner, p_alert.c_str(), p_title.c_str(), MB_OK | MB_ICONEXCLAMATION)) {
 			return;
 		}
 	}
@@ -254,7 +280,7 @@ String OS_WindowsNT::get_stdin_string() {
 		_stdin_size = 0;
 		_stdin_offset = 0;
 	}
-	if (!input || input == INVALID_HANDLE_VALUE) {
+	if (input == nullptr || input == INVALID_HANDLE_VALUE) {
 		return String();
 	}
 
@@ -283,7 +309,7 @@ String OS_WindowsNT::get_stdin_string() {
 			memcpy(line.ptrw() + size, start, count);
 		}
 		_stdin_offset += count;
-		if (newline) {
+		if (newline != nullptr) {
 			++_stdin_offset;
 			ended_with_newline = true;
 			break;
@@ -315,6 +341,16 @@ int OS_WindowsNT::get_video_driver_count() const {
 #endif // WIN_LEGACY_WINDOWED_ENABLED
 }
 
+const char *OS_WindowsNT::get_video_driver_enum_name(int p_driver) const {
+	ERR_FAIL_INDEX_V(p_driver, get_video_driver_count(), nullptr);
+#ifdef WIN_LEGACY_WINDOWED_ENABLED
+	if (p_driver < DisplayServerWindowsNT::get_driver_count()) {
+		return DisplayServerWindowsNT::get_driver_enum_name(p_driver);
+	}
+#endif // WIN_LEGACY_WINDOWED_ENABLED
+	return nullptr;
+}
+
 int OS_WindowsNT::get_current_video_driver() const {
 	return _video_driver;
 }
@@ -329,7 +365,7 @@ bool OS_WindowsNT::is_offscreen_gl_available() const {
 
 void OS_WindowsNT::set_offscreen_gl_current(bool p_current) {
 #ifdef WIN_LEGACY_WINDOWED_ENABLED
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_offscreen_gl_current(p_current);
 	}
 #endif // WIN_LEGACY_WINDOWED_ENABLED
@@ -345,7 +381,7 @@ bool OS_WindowsNT::can_draw() const {
 
 Point2 OS_WindowsNT::get_mouse_position() const {
 #ifdef WIN_LEGACY_WINDOWED_ENABLED
-	if (_display) {
+	if (_display != nullptr) {
 		return _display->get_mouse_position();
 	}
 #endif // WIN_LEGACY_WINDOWED_ENABLED
@@ -362,7 +398,7 @@ int OS_WindowsNT::get_mouse_button_state() const {
 
 void OS_WindowsNT::set_window_title(const String &p_title) {
 #ifdef WIN_LEGACY_WINDOWED_ENABLED
-	if (_display) {
+	if (_display != nullptr) {
 		_display->set_title(p_title);
 	}
 #endif // WIN_LEGACY_WINDOWED_ENABLED
@@ -371,7 +407,7 @@ void OS_WindowsNT::set_window_title(const String &p_title) {
 void OS_WindowsNT::set_video_mode(const VideoMode &p_video_mode, int) {
 	VideoMode mode = p_video_mode;
 #ifdef WIN_LEGACY_WINDOWED_ENABLED
-	if (_display) {
+	if (_display != nullptr) {
 		if (!_display->set_windowed_frame(p_video_mode.borderless_window, p_video_mode.resizable)) {
 			mode.borderless_window = _video_mode.borderless_window;
 			mode.resizable = _video_mode.resizable;
@@ -393,7 +429,7 @@ void OS_WindowsNT::set_video_mode(const VideoMode &p_video_mode, int) {
 OS::VideoMode OS_WindowsNT::get_video_mode(int) const {
 	VideoMode mode = _video_mode;
 #ifdef WIN_LEGACY_WINDOWED_ENABLED
-	if (_display) {
+	if (_display != nullptr) {
 		const Size2i size = _display->get_size();
 		mode.width = size.x;
 		mode.height = size.y;
@@ -408,7 +444,7 @@ OS::VideoMode OS_WindowsNT::get_video_mode(int) const {
 
 Size2 OS_WindowsNT::get_window_size() const {
 #ifdef WIN_LEGACY_WINDOWED_ENABLED
-	if (_display) {
+	if (_display != nullptr) {
 		return _display->get_size();
 	}
 #endif // WIN_LEGACY_WINDOWED_ENABLED

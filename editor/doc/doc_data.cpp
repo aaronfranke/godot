@@ -190,7 +190,7 @@ void DocData::merge_from(const DocData &p_data) {
 
 void DocData::preserve_optional_video_driver_constants(const DocData &p_source) {
 	auto *const os = class_list.find("OS");
-	if (!os) {
+	if (os == nullptr) {
 		return;
 	}
 	const auto *const source_os = p_source.class_list.find("OS");
@@ -210,7 +210,7 @@ void DocData::preserve_optional_video_driver_constants(const DocData &p_source) 
 		if (reflected >= 0) {
 			constants.write[reflected].is_value_valid = false;
 			next = reflected + 1;
-		} else if (source_os) {
+		} else if (source_os != nullptr) {
 			const Vector<ConstantDoc> &source_constants = source_os->get().constants;
 			const int saved = find_driver(source_constants, driver);
 			if (saved >= 0) {

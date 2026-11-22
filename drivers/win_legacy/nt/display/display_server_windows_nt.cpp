@@ -26,6 +26,9 @@ int DisplayServerWindowsNT::get_driver_count() {
 #ifdef GLES_ENABLED
 	count += 2; // Preserve Godot 3.x's GLES3=0, GLES2=1 video driver indices.
 #endif // GLES_ENABLED
+#ifdef FIXED_FUNCTION_ENABLED
+	count += FixedFunctionWindows::get_driver_count();
+#endif // FIXED_FUNCTION_ENABLED
 	return count;
 }
 
@@ -37,6 +40,13 @@ bool DisplayServerWindowsNT::is_gl_driver(const int p_driver) {
 #endif // GLES_ENABLED
 }
 
+int DisplayServerWindowsNT::get_driver_index(int p_driver) {
+#ifdef GLES_ENABLED
+	p_driver -= 2;
+#endif // GLES_ENABLED
+	return p_driver;
+}
+
 const char *DisplayServerWindowsNT::get_driver_name(const int p_driver) {
 	ERR_FAIL_INDEX_V(p_driver, get_driver_count(), "");
 #ifdef GLES_ENABLED
@@ -44,7 +54,23 @@ const char *DisplayServerWindowsNT::get_driver_name(const int p_driver) {
 		return p_driver == 0 ? "GLES3" : "GLES2";
 	}
 #endif // GLES_ENABLED
+#ifdef FIXED_FUNCTION_ENABLED
+	return FixedFunctionWindows::get_driver_name(get_driver_index(p_driver));
+#else
 	return "";
+#endif // FIXED_FUNCTION_ENABLED
+}
+
+const char *DisplayServerWindowsNT::get_driver_enum_name(const int p_driver) {
+	ERR_FAIL_INDEX_V(p_driver, get_driver_count(), nullptr);
+	if (is_gl_driver(p_driver)) {
+		return nullptr; // These two constants are already bound by core_bind.cpp.
+	}
+#ifdef FIXED_FUNCTION_ENABLED
+	return FixedFunctionWindows::get_driver_enum_name(get_driver_index(p_driver));
+#else
+	return nullptr;
+#endif // FIXED_FUNCTION_ENABLED
 }
 
 Error DisplayServerWindowsNT::initialize(const OS::VideoMode &p_mode, const int p_driver, InputDefault &p_input) {
@@ -76,7 +102,7 @@ Error DisplayServerWindowsNT::initialize(const OS::VideoMode &p_mode, const int 
 	const int x = work_area.left + MAX(0, (work_area.right - work_area.left - width) / 2);
 	const int y = work_area.top + MAX(0, (work_area.bottom - work_area.top - height) / 2);
 	const HWND window = CreateWindowExW(exstyle, window_class.lpszClassName, L"Godot", style, x, y, width, height, nullptr, nullptr, instance, this);
-	if (!window) {
+	if (window == nullptr) {
 		return ERR_CANT_CREATE;
 	}
 	_ime_context = ImmAssociateContext(window, nullptr);
@@ -107,12 +133,41 @@ Error DisplayServerWindowsNT::initialize(const OS::VideoMode &p_mode, const int 
 		return error;
 	}
 #endif // GLES_ENABLED
+#ifdef FIXED_FUNCTION_ENABLED
+	_renderer = memnew(FixedFunctionWindows);
+	return _renderer->install(get_driver_index(p_driver), window, _client_size, p_mode.use_vsync);
+#else
 	return ERR_UNAVAILABLE;
+#endif // FIXED_FUNCTION_ENABLED
+}
+
+bool DisplayServerWindowsNT::supports_render_targets() const {
+#ifdef FIXED_FUNCTION_ENABLED
+	return _renderer && _renderer->supports_render_targets();
+#else
+	return false;
+#endif // FIXED_FUNCTION_ENABLED
+}
+
+Error DisplayServerWindowsNT::get_initialization_error() const {
+#ifdef FIXED_FUNCTION_ENABLED
+	return _renderer ? _renderer->get_initialization_error() : OK;
+#else
+	return OK;
+#endif // FIXED_FUNCTION_ENABLED
+}
+
+bool DisplayServerWindowsNT::should_render_directly_to_window() const {
+#ifdef FIXED_FUNCTION_ENABLED
+	return _renderer && _renderer->should_render_directly_to_window();
+#else
+	return false;
+#endif // FIXED_FUNCTION_ENABLED
 }
 
 void DisplayServerWindowsNT::make_rendering_thread() {
 #ifdef GLES_ENABLED
-	if (_gl_context) {
+	if (_gl_context != nullptr) {
 		ERR_FAIL_COND(_gl_context->make_current() != OK);
 	}
 #endif // GLES_ENABLED
@@ -120,7 +175,7 @@ void DisplayServerWindowsNT::make_rendering_thread() {
 
 void DisplayServerWindowsNT::release_rendering_thread() {
 #ifdef GLES_ENABLED
-	if (_gl_context) {
+	if (_gl_context != nullptr) {
 		_gl_context->release_current();
 	}
 #endif // GLES_ENABLED
@@ -136,7 +191,7 @@ bool DisplayServerWindowsNT::is_offscreen_gl_available() const {
 
 void DisplayServerWindowsNT::set_offscreen_gl_current(const bool p_current) {
 #ifdef GLES_ENABLED
-	if (_gl_context) {
+	if (_gl_context != nullptr) {
 		ERR_FAIL_COND_MSG(_gl_context->set_offscreen_current(p_current) != OK, "Could not update the NT secondary OpenGL context.");
 	}
 #endif // GLES_ENABLED
@@ -144,7 +199,7 @@ void DisplayServerWindowsNT::set_offscreen_gl_current(const bool p_current) {
 
 void DisplayServerWindowsNT::swap_buffers() {
 #ifdef GLES_ENABLED
-	if (_gl_context && _gl_context->swap_buffers() != OK) {
+	if (_gl_context != nullptr && _gl_context->swap_buffers() != OK) {
 		ERR_PRINT_ONCE("Could not present the Windows NT OpenGL window.");
 	}
 #endif // GLES_ENABLED
@@ -196,7 +251,7 @@ void DisplayServerWindowsNT::process_events() {
 	}
 	_pump_messages();
 	_flush_keys();
-	if (!_quit && _main_loop) {
+	if (!_quit && _main_loop != nullptr) {
 		_joypad.process(*_input);
 	}
 	_input->flush_buffered_events();
@@ -228,12 +283,17 @@ void DisplayServerWindowsNT::_update_window() {
 	// Like the 4.x display server, sample the settled client rect after dispatch.
 	// A themed window procedure can send WM_SIZE before GetClientRect changes.
 	RECT client = {};
-	if (_window && !is_minimized() && GetClientRect(_window, &client)) {
+	if (_window != nullptr && !is_minimized() && GetClientRect(_window, &client)) {
 		_client_size = Size2i(client.right, client.bottom);
 	}
 	if (can_draw()) {
 		if (_display_change_pending) {
 			_display_change_pending = false;
+#ifdef FIXED_FUNCTION_ENABLED
+			if (_renderer != nullptr) {
+				_renderer->notify_display_changed();
+			}
+#endif // FIXED_FUNCTION_ENABLED
 			Main::force_redraw();
 		}
 		if (_fullscreen_bounds_dirty) {
@@ -246,7 +306,13 @@ void DisplayServerWindowsNT::_update_window() {
 			_apply_mouse_passthrough_polygon(_mouse_passthrough_polygon, false);
 		}
 		// A native resize can produce several WM_SIZE messages before this frame.
-		if (_client_size != _render_size) {
+		bool resized = true;
+#ifdef FIXED_FUNCTION_ENABLED
+		if (_renderer != nullptr && _client_size != _render_size) {
+			resized = _renderer->resize(_client_size) == OK;
+		}
+#endif // FIXED_FUNCTION_ENABLED
+		if (_client_size != _render_size && resized) {
 			_render_size = _client_size;
 			Main::force_redraw();
 		}
@@ -258,10 +324,10 @@ void DisplayServerWindowsNT::stop_events() {
 	_main_loop = nullptr;
 	set_keep_screen_on(false);
 	ime_set_active(false);
-	if (was_running && _window) {
+	if (was_running && _window != nullptr) {
 		DragAcceptFiles(_window, FALSE);
 	}
-	if (_input) {
+	if (_input != nullptr) {
 		_joypad.close(*_input);
 	}
 	_mouse_focused = false;
@@ -354,7 +420,7 @@ bool DisplayServerWindowsNT::_apply_mouse_passthrough_polygon(const PoolVector2A
 	}
 	// Windows takes ownership of the region after a successful call.
 	if (!SetWindowRgn(_window, region, _shown)) {
-		if (region) {
+		if (region != nullptr) {
 			DeleteObject(region);
 		}
 		ERR_FAIL_V_MSG(false, "Could not set the Windows NT mouse passthrough region.");
@@ -386,7 +452,19 @@ Size2i DisplayServerWindowsNT::_get_frame_size(const Size2i &p_client_size) cons
 }
 
 Size2i DisplayServerWindowsNT::_get_size_limit() const {
-	return _max_size;
+	Size2i limit;
+#ifdef FIXED_FUNCTION_ENABLED
+	if (_renderer != nullptr) {
+		limit = _renderer->get_max_window_size();
+	}
+#endif // FIXED_FUNCTION_ENABLED
+	if (_max_size.x > 0 && (limit.x == 0 || _max_size.x < limit.x)) {
+		limit.x = _max_size.x;
+	}
+	if (_max_size.y > 0 && (limit.y == 0 || _max_size.y < limit.y)) {
+		limit.y = _max_size.y;
+	}
+	return limit;
 }
 
 void DisplayServerWindowsNT::set_min_size(const Size2i &p_size) {
@@ -480,10 +558,15 @@ void DisplayServerWindowsNT::move_to_foreground() {
 
 void DisplayServerWindowsNT::set_use_vsync(const bool p_enabled) {
 #ifdef GLES_ENABLED
-	if (_gl_context) {
+	if (_gl_context != nullptr) {
 		_gl_context->set_use_vsync(p_enabled);
 	}
 #endif // GLES_ENABLED
+#ifdef FIXED_FUNCTION_ENABLED
+	if (_renderer != nullptr) {
+		_renderer->set_use_vsync(p_enabled);
+	}
+#endif // FIXED_FUNCTION_ENABLED
 }
 
 Point2 DisplayServerWindowsNT::get_mouse_position() const {
@@ -495,7 +578,7 @@ int DisplayServerWindowsNT::get_mouse_button_state() const {
 }
 
 void DisplayServerWindowsNT::_notify(const int p_notification) {
-	if (_main_loop && !_drop_input) {
+	if (_main_loop != nullptr && !_drop_input) {
 		_main_loop->notification(p_notification);
 	}
 }
@@ -507,12 +590,12 @@ LRESULT CALLBACK DisplayServerWindowsNT::_window_proc(const HWND p_window, const
 		display = static_cast<DisplayServerWindowsNT *>(create->lpCreateParams);
 		display->_window = p_window;
 		SetWindowLongPtrW(p_window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(display));
-	} else if (p_message == WM_NCDESTROY && display) {
+	} else if (p_message == WM_NCDESTROY && display != nullptr) {
 		SetWindowLongPtrW(p_window, GWLP_USERDATA, 0);
 		display->_window = nullptr;
 		display = nullptr;
 	}
-	if (!display && p_message == WM_DROPFILES) {
+	if (display == nullptr && p_message == WM_DROPFILES) {
 		if (p_wparam) {
 			DragFinish(reinterpret_cast<HDROP>(p_wparam));
 		}
@@ -621,13 +704,13 @@ LRESULT DisplayServerWindowsNT::_handle_message(const UINT p_message, const WPAR
 		case WM_KEYUP:
 		case WM_SYSKEYDOWN:
 		case WM_SYSKEYUP:
-			if (_main_loop && !_drop_input && p_wparam != VK_PROCESSKEY && (!_ime_composing || p_message == WM_KEYUP || p_message == WM_SYSKEYUP)) {
+			if (_main_loop != nullptr && !_drop_input && p_wparam != VK_PROCESSKEY && (!_ime_composing || p_message == WM_KEYUP || p_message == WM_SYSKEYUP)) {
 				_queue_key(p_message, p_wparam, p_lparam);
 			}
 			break;
 		case WM_CHAR:
 		case WM_SYSCHAR:
-			if (_main_loop && !_drop_input) {
+			if (_main_loop != nullptr && !_drop_input) {
 				_queue_character(p_wparam, p_lparam);
 			}
 			return 0;
@@ -638,13 +721,13 @@ LRESULT DisplayServerWindowsNT::_handle_message(const UINT p_message, const WPAR
 			}
 			break;
 		case WM_IME_STARTCOMPOSITION:
-			if (_main_loop && !_drop_input && _ime_active && _mouse_focused) {
+			if (_main_loop != nullptr && !_drop_input && _ime_active && _mouse_focused) {
 				_ime_composing = true;
 				_update_ime_position();
 			}
 			return 0;
 		case WM_IME_COMPOSITION:
-			if (_main_loop && !_drop_input && _ime_active && _mouse_focused) {
+			if (_main_loop != nullptr && !_drop_input && _ime_active && _mouse_focused) {
 				_handle_ime_composition(p_lparam);
 			}
 			return 0;
@@ -653,12 +736,12 @@ LRESULT DisplayServerWindowsNT::_handle_message(const UINT p_message, const WPAR
 			_set_ime_preedit(String(), 0);
 			return 0;
 		case WM_IME_CHAR:
-			if (_main_loop && !_drop_input && _ime_active && _mouse_focused) {
+			if (_main_loop != nullptr && !_drop_input && _ime_active && _mouse_focused) {
 				_queue_character(p_wparam, 0);
 			}
 			return 0;
 		case WM_MOUSEMOVE:
-			if (_main_loop && !_drop_input) {
+			if (_main_loop != nullptr && !_drop_input) {
 				_send_mouse_motion(Point2(GET_X_LPARAM(p_lparam), GET_Y_LPARAM(p_lparam)));
 			}
 			return 0;
@@ -669,7 +752,7 @@ LRESULT DisplayServerWindowsNT::_handle_message(const UINT p_message, const WPAR
 			return 0;
 		case WM_CANCELMODE:
 		case WM_CAPTURECHANGED:
-			if (_main_loop && !_drop_input) {
+			if (_main_loop != nullptr && !_drop_input) {
 				_release_mouse_buttons();
 			}
 			break;
@@ -688,7 +771,7 @@ LRESULT DisplayServerWindowsNT::_handle_message(const UINT p_message, const WPAR
 			if (_drop_input) {
 				return p_message >= WM_XBUTTONDOWN ? TRUE : 0;
 			}
-			if (!_main_loop) {
+			if (_main_loop == nullptr) {
 				break;
 			}
 			const bool side_button = p_message >= WM_XBUTTONDOWN;
@@ -719,7 +802,7 @@ LRESULT DisplayServerWindowsNT::_handle_message(const UINT p_message, const WPAR
 			if (_drop_input) {
 				return 0;
 			}
-			if (!_main_loop) {
+			if (_main_loop == nullptr) {
 				break;
 			}
 			const int delta = GET_WHEEL_DELTA_WPARAM(p_wparam);
@@ -746,15 +829,21 @@ LRESULT DisplayServerWindowsNT::_handle_message(const UINT p_message, const WPAR
 
 DisplayServerWindowsNT::~DisplayServerWindowsNT() {
 	stop_events();
+	// DirectDraw can still hook the HWND until its device is released.
+#ifdef FIXED_FUNCTION_ENABLED
+	if (_renderer != nullptr) {
+		memdelete(_renderer);
+	}
+#endif // FIXED_FUNCTION_ENABLED
 #ifdef GLES_ENABLED
-	if (_gl_context) {
+	if (_gl_context != nullptr) {
 		memdelete(_gl_context);
 	}
 #endif // GLES_ENABLED
-	if (_small_icon || _large_icon) {
+	if (_small_icon != nullptr || _large_icon != nullptr) {
 		_replace_window_icons(nullptr, nullptr);
 	}
-	if (_window) {
+	if (_window != nullptr) {
 		// The main loop is gone when Windows sends the final focus messages.
 		SetWindowLongPtrW(_window, GWLP_USERDATA, 0);
 		DestroyWindow(_window);

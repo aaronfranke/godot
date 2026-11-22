@@ -10,14 +10,14 @@
 #include <string.h>
 
 void DisplayServerWindowsNT::_replace_window_icons(const HICON p_small, const HICON p_large) {
-	if (_window) {
+	if (_window != nullptr) {
 		SendMessageW(_window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(p_small));
 		SendMessageW(_window, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(p_large));
 	}
-	if (_small_icon) {
+	if (_small_icon != nullptr) {
 		DestroyIcon(_small_icon);
 	}
-	if (_large_icon) {
+	if (_large_icon != nullptr) {
 		DestroyIcon(_large_icon);
 	}
 	_small_icon = p_small;
@@ -37,7 +37,7 @@ HICON DisplayServerWindowsNT::_create_image_icon(const Ref<Image> &p_image, cons
 }
 
 void DisplayServerWindowsNT::set_icon(const Ref<Image> &p_icon) {
-	if (!_window) {
+	if (_window == nullptr) {
 		return;
 	}
 	if (p_icon.is_null()) {
@@ -48,7 +48,7 @@ void DisplayServerWindowsNT::set_icon(const Ref<Image> &p_icon) {
 	const HICON small = _create_image_icon(p_icon, Size2i(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON)));
 	ERR_FAIL_NULL_MSG(small, "Could not create the small window icon.");
 	const HICON large = _create_image_icon(p_icon, Size2i(GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)));
-	if (!large) {
+	if (large == nullptr) {
 		DestroyIcon(small);
 		ERR_FAIL_MSG("Could not create the large window icon.");
 	}
@@ -105,7 +105,7 @@ HICON DisplayServerWindowsNT::_create_ico_frame(Vector<uint8_t> &p_bytes, const 
 }
 
 void DisplayServerWindowsNT::set_native_icon(const String &p_filename) {
-	if (!_window) {
+	if (_window == nullptr) {
 		return;
 	}
 	enum {
@@ -151,8 +151,8 @@ void DisplayServerWindowsNT::set_native_icon(const String &p_filename) {
 				continue;
 			}
 			const HICON icon = _create_ico_frame(bytes, dimensions, sizes[i]);
-			if (icon) {
-				if (icons[i]) {
+			if (icon != nullptr) {
+				if (icons[i] != nullptr) {
 					DestroyIcon(icons[i]);
 				}
 				icons[i] = icon;
@@ -160,9 +160,9 @@ void DisplayServerWindowsNT::set_native_icon(const String &p_filename) {
 			}
 		}
 	}
-	if (!icons[0] || !icons[1]) {
+	if ((icons[0] == nullptr) || (icons[1] == nullptr)) {
 		for (const HICON icon : icons) {
-			if (icon) {
+			if (icon != nullptr) {
 				DestroyIcon(icon);
 			}
 		}
