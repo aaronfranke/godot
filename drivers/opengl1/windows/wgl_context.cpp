@@ -29,7 +29,7 @@ LRESULT CALLBACK FixedFunctionWGLContext::_unicode_window_proc(const HWND p_wind
 }
 
 Error FixedFunctionWGLContext::_preserve_unicode(const HWND p_window, const WNDPROC p_unicode_proc) {
-	if (!p_unicode_proc || IsWindowUnicode(p_window)) {
+	if (p_unicode_proc == nullptr || IsWindowUnicode(p_window)) {
 		return OK;
 	}
 	// NT4's GDI SetPixelFormat installs an ANSI window procedure even on a Unicode
