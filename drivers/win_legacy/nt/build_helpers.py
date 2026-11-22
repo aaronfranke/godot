@@ -15,7 +15,7 @@ def get_flags():
 def configure(env, minimum):
     resolve_arch_bits(env)
     if env["bits"] == "default":
-        env["bits"] = "64"
+        env["bits"] = "64" if env["platform"] == "win_nt6" else "32"
     if env["bits"] not in ("32", "64"):
         fail("Legacy Windows supports bits=32 or bits=64.")
     arch = env["arch"] or ("x86_32" if env["bits"] == "32" else "x86_64")
@@ -33,6 +33,8 @@ def configure(env, minimum):
     env.msvc = not env["use_mingw"]
     if env.msvc:
         legacy_build.configure_msvc(env)
+        if minimum < 0x0600:
+            env.Append(CPPDEFINES=["MBEDTLS_TEST_SW_INET_PTON"])
     else:
         legacy_build.configure_mingw(env, minimum)
 
@@ -48,7 +50,7 @@ def configure(env, minimum):
     )
     fixed_function = any(env.get(option, False) for option in ("d3d3_software", "d3d7", "d3d9", "opengl1"))
     env["fixed_function"] = fixed_function
-    env["win_legacy_windowed"] = fixed_function or env["opengl3"]
+    env["win_legacy_windowed"] = fixed_function or env.get("opengl3", False)
     if env.msvc:
         env["LINKFLAGS"].remove("/SUBSYSTEM:CONSOLE")
         env.Append(LINKFLAGS=["/SUBSYSTEM:WINDOWS" if env["win_legacy_windowed"] else "/SUBSYSTEM:CONSOLE"])
@@ -67,7 +69,7 @@ def configure(env, minimum):
         # Set desktop GL headers before SCons creates the GLES source objects.
         env.Append(CPPDEFINES=["GLES_ENABLED", "GLES_OVER_GL", "GLAD_ENABLED"])
         env.Prepend(CPPPATH=["#thirdparty/glad"])
-    if env["opengl3"] or env["opengl1"]:
+    if env.get("opengl1", False) or env.get("opengl3", False):
         system_libs.append("opengl32")
     if env["d3d7"] or env["d3d3_software"]:
         system_libs.append("dxguid")
