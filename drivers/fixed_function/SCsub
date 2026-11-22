@@ -1,0 +1,18 @@
+#!/usr/bin/env python
+
+Import("env")
+
+env.AppendUnique(CPPDEFINES=["FIXED_FUNCTION_ENABLED"])
+for driver in ("d3d3_software", "d3d7", "d3d9", "opengl1"):
+    if env.get(driver, False):
+        env.AppendUnique(CPPDEFINES=[driver.upper() + "_ENABLED"])
+
+env.add_source_files(env.drivers_sources, "*.cpp")
+if env["platform"] in ("windows", "win_nt6"):
+    env.add_source_files(env.drivers_sources, "windows/*.cpp")
+
+# Godot 3.x links its test runner in every editor build, including release_debug.
+if env["tools"]:
+    env.add_source_files(env.drivers_sources, "tests/*.cpp")
+    if env["platform"] in ("windows", "win_nt6"):
+        env.add_source_files(env.drivers_sources, "windows/tests/*.cpp")

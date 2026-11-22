@@ -34,6 +34,25 @@
 
 #ifdef DEBUG_ENABLED
 
+#if defined(WINDOWS_ENABLED) && defined(FIXED_FUNCTION_ENABLED)
+#include "drivers/fixed_function/windows/tests/test_driver_selection_windows.h"
+#endif // defined(WINDOWS_ENABLED) && defined(FIXED_FUNCTION_ENABLED)
+
+#ifdef D3D3_SOFTWARE_TESTS_ENABLED
+#include "drivers/d3d3_software/tests/test_graphics_device_d3d3_software.h"
+#endif // D3D3_SOFTWARE_TESTS_ENABLED
+
+#ifdef D3D7_TESTS_ENABLED
+#include "drivers/d3d7/tests/test_graphics_device_d3d7.h"
+#endif // D3D7_TESTS_ENABLED
+
+#ifdef D3D9_TESTS_ENABLED
+#include "drivers/d3d9/tests/test_graphics_device_d3d9.h"
+#endif // D3D9_TESTS_ENABLED
+#ifdef OPENGL1_TESTS_ENABLED
+#include "drivers/opengl1/tests/test_graphics_device_opengl1.h"
+#endif // OPENGL1_TESTS_ENABLED
+
 #include "test_astar.h"
 #include "test_basis.h"
 #include "test_crypto.h"
@@ -54,6 +73,21 @@
 
 const char **tests_get_names() {
 	static const char *test_names[] = {
+#if defined(WINDOWS_ENABLED) && defined(FIXED_FUNCTION_ENABLED)
+		"fixed_function_driver_selection",
+#endif // defined(WINDOWS_ENABLED) && defined(FIXED_FUNCTION_ENABLED)
+#ifdef D3D3_SOFTWARE_TESTS_ENABLED
+		"d3d3_software",
+#endif // D3D3_SOFTWARE_TESTS_ENABLED
+#ifdef D3D7_TESTS_ENABLED
+		"d3d7",
+#endif // D3D7_TESTS_ENABLED
+#ifdef D3D9_TESTS_ENABLED
+		"d3d9",
+#endif // D3D9_TESTS_ENABLED
+#ifdef OPENGL1_TESTS_ENABLED
+		"opengl1",
+#endif // OPENGL1_TESTS_ENABLED
 		"string",
 		"math",
 		"basis",
@@ -80,6 +114,35 @@ const char **tests_get_names() {
 }
 
 MainLoop *test_main(String p_test, const List<String> &p_args) {
+#if defined(WINDOWS_ENABLED) && defined(FIXED_FUNCTION_ENABLED)
+	if (p_test == "fixed_function_driver_selection") {
+		return TestFixedFunctionWindowsDriverSelection::test_main();
+	}
+#endif // defined(WINDOWS_ENABLED) && defined(FIXED_FUNCTION_ENABLED)
+
+#ifdef D3D3_SOFTWARE_TESTS_ENABLED
+	if (p_test == "d3d3_software") {
+		return TestFixedFunctionGraphicsDeviceD3D3Software::test();
+	}
+#endif // D3D3_SOFTWARE_TESTS_ENABLED
+
+#ifdef D3D7_TESTS_ENABLED
+	if (p_test == "d3d7") {
+		return TestFixedFunctionGraphicsDeviceD3D7::test(p_args);
+	}
+#endif // D3D7_TESTS_ENABLED
+
+#ifdef D3D9_TESTS_ENABLED
+	if (p_test == "d3d9") {
+		return TestFixedFunctionGraphicsDeviceD3D9::test(p_args);
+	}
+#endif // D3D9_TESTS_ENABLED
+#ifdef OPENGL1_TESTS_ENABLED
+	if (p_test == "opengl1") {
+		return TestFixedFunctionGraphicsDeviceOpenGL1::test(p_args);
+	}
+#endif // OPENGL1_TESTS_ENABLED
+
 	if (p_test == "string") {
 		return TestString::test();
 	}
