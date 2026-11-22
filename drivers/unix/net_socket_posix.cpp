@@ -107,8 +107,6 @@ size_t NetSocketPosix::_set_addr_storage(struct sockaddr_storage *p_addr, const 
 		addr6->sin6_port = htons(p_port);
 		if (p_ip.is_valid()) {
 			memcpy(&addr6->sin6_addr.s6_addr, p_ip.get_ipv6(), 16);
-		} else {
-			addr6->sin6_addr = in6addr_any;
 		}
 		return sizeof(sockaddr_in6);
 	} else { // IPv4 socket
@@ -327,6 +325,16 @@ Error NetSocketPosix::open(Type p_sock_type, IP::Type &ip_type) {
 	int type = p_sock_type == TYPE_TCP ? SOCK_STREAM : SOCK_DGRAM;
 	_sock = socket(family, type, protocol);
 
+#ifdef WINDOWS_ENABLED
+	if (_sock != SOCK_EMPTY && ip_type == IP::TYPE_ANY) {
+		const DWORD ipv6_only = 0;
+		if (setsockopt(_sock, IPPROTO_IPV6, IPV6_V6ONLY, reinterpret_cast<const char *>(&ipv6_only), sizeof(ipv6_only)) == SOCKET_ERROR) {
+			// Some older providers implement IPv6 without IPv4-mapped addresses.
+			close();
+		}
+	}
+#endif // WINDOWS_ENABLED
+
 	if (_sock == SOCK_EMPTY && ip_type == IP::TYPE_ANY) {
 		// Careful here, changing the referenced parameter so the caller knows that we are using an IPv4 socket
 		// in place of a dual stack one, and further calls to _set_sock_addr will work as expected.
@@ -338,10 +346,12 @@ Error NetSocketPosix::open(Type p_sock_type, IP::Type &ip_type) {
 	ERR_FAIL_COND_V(_sock == SOCK_EMPTY, FAILED);
 	_ip_type = ip_type;
 
+#ifndef WINDOWS_ENABLED
 	if (family == AF_INET6) {
 		// Select IPv4 over IPv6 mapping
 		set_ipv6_only_enabled(ip_type != IP::TYPE_ANY);
 	}
+#endif // !WINDOWS_ENABLED
 
 	if (protocol == IPPROTO_UDP) {
 		// Make sure to disable broadcasting for UDP sockets.

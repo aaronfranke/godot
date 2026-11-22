@@ -31,6 +31,7 @@
 #include "file_dialog.h"
 
 #include "core/os/keyboard.h"
+#include "core/os/os.h"
 #include "core/print_string.h"
 #include "scene/gui/label.h"
 
@@ -150,7 +151,7 @@ void FileDialog::update_dir() {
 }
 
 void FileDialog::_dir_entered(String p_dir) {
-	_change_dir(root_prefix.plus_file(p_dir));
+	_change_dir(root_prefix.plus_file(OS::get_singleton()->expand_path(p_dir)));
 	file->set_text("");
 }
 
@@ -207,7 +208,7 @@ void FileDialog::_action_pressed() {
 		return;
 	}
 
-	String file_text = file->get_text();
+	const String file_text = OS::get_singleton()->expand_path(file->get_text());
 	String f = file_text.is_abs_path() ? file_text : dir_access->get_current_dir().plus_file(file_text);
 
 	if ((mode == MODE_OPEN_ANY || mode == MODE_OPEN_FILE) && dir_access->file_exists(f)) {
@@ -629,11 +630,12 @@ void FileDialog::set_current_path(const String &p_path) {
 	if (!p_path.size()) {
 		return;
 	}
-	const String base_dir = p_path.get_base_dir();
+	const String path = OS::get_singleton()->expand_path(p_path);
+	const String base_dir = path.get_base_dir();
 	if (!base_dir.empty()) {
 		set_current_dir(base_dir);
 	}
-	set_current_file(p_path.get_file());
+	set_current_file(path.get_file());
 }
 
 void FileDialog::set_root_subfolder(const String &p_root) {
