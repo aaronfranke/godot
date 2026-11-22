@@ -156,11 +156,13 @@ def validate_toolchain(env, arch):
 def get_flags():
     return [
         ("modules_enabled_by_default", False),
+        ("module_bcdec_enabled", True),
         ("module_bmp_enabled", True),
         ("module_csg_enabled", True),
         ("module_cvtt_enabled", "${tools}"),
         ("module_dds_enabled", True),
         ("module_enet_enabled", True),
+        ("module_etcpak_enabled", True),
         ("module_freetype_enabled", True),
         ("module_gdscript_enabled", True),
         ("module_gltf_enabled", True),

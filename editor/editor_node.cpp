@@ -5665,13 +5665,26 @@ void EditorNode::_update_video_driver_color() {
 		video_driver->add_color_override("font_color", Color::hex(0x5586a4ff));
 	} else if (video_driver->get_text() == "GLES3") {
 		video_driver->add_color_override("font_color", Color::hex(0xa5557dff));
+	} else if (video_driver->get_text() == "OpenGL1") {
+		// Official OpenGL color "Wedgewood Blue". https://members.khronos.org/document/dl/30506
+		video_driver->add_color_override("font_color", Color::hex(0x5586a4ff));
+	} else if (video_driver->get_text() == "D3D3 Software") {
+		video_driver->add_color_override("font_color", Color::hex(0xb4bc35ff));
+	} else if (video_driver->get_text() == "D3D7") {
+		video_driver->add_color_override("font_color", Color::hex(0xafcc19ff));
+	} else if (video_driver->get_text() == "D3D9") {
+		video_driver->add_color_override("font_color", Color::hex(0x79b336ff));
+	} else if (video_driver->get_text() == "D3D11") {
+		video_driver->add_color_override("font_color", Color::hex(0x54b948ff));
+	} else if (video_driver->get_text() == "D3D12") {
+		video_driver->add_color_override("font_color", Color::hex(0x1ca813ff));
 	}
 }
 
 void EditorNode::_video_driver_selected(int p_which) {
-	String driver = video_driver->get_item_metadata(p_which);
+	const String driver = video_driver->get_item_metadata(p_which);
 
-	String current = OS::get_singleton()->get_video_driver_name(OS::get_singleton()->get_current_video_driver());
+	const String current = GLOBAL_GET("rendering/quality/driver/driver_name");
 
 	if (driver == current) {
 		return;
@@ -5680,6 +5693,7 @@ void EditorNode::_video_driver_selected(int p_which) {
 	video_driver_request = driver;
 	video_restart_dialog->popup_centered_minsize();
 	video_driver->select(video_driver_current);
+	video_driver->set_text(OS::get_singleton()->get_video_driver_name(OS::get_singleton()->get_current_video_driver()));
 	_update_video_driver_color();
 }
 
@@ -6784,19 +6798,22 @@ EditorNode::EditorNode() {
 	video_driver->add_font_override("font", gui_base->get_font("bold", "EditorFonts"));
 	right_menu_hb->add_child(video_driver);
 
-	String video_drivers = ProjectSettings::get_singleton()->get_custom_property_info()["rendering/quality/driver/driver_name"].hint_string;
-	String current_video_driver = OS::get_singleton()->get_video_driver_name(OS::get_singleton()->get_current_video_driver());
-	video_driver_current = 0;
+	const String video_drivers = ProjectSettings::get_singleton()->get_custom_property_info()["rendering/quality/driver/driver_name"].hint_string;
+	const String current_video_driver = OS::get_singleton()->get_video_driver_name(OS::get_singleton()->get_current_video_driver());
+	const String requested_video_driver = GLOBAL_GET("rendering/quality/driver/driver_name");
+	video_driver_current = -1;
 	for (int i = 0; i < video_drivers.get_slice_count(","); i++) {
-		String driver = video_drivers.get_slice(",", i);
-		video_driver->add_item(driver);
+		const String driver = video_drivers.get_slice(",", i);
+		video_driver->add_item(driver == "FixedFunction" ? TTR("Fixed Function (Automatic)") : driver);
 		video_driver->set_item_metadata(i, driver);
 
-		if (current_video_driver == driver) {
-			video_driver->select(i);
+		if (requested_video_driver == driver) {
 			video_driver_current = i;
 		}
 	}
+	// Check the configured choice in the menu, but label the active API separately.
+	video_driver->select(video_driver_current);
+	video_driver->set_text(current_video_driver);
 
 	_update_video_driver_color();
 

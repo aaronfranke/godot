@@ -5,6 +5,9 @@
 // Godot includes.
 #include "core/map.h"
 #include "core/os/os.h"
+#ifdef FIXED_FUNCTION_ENABLED
+#include "drivers/fixed_function/windows/fixed_function_windows.h"
+#endif // FIXED_FUNCTION_ENABLED
 
 #ifdef GLES_ENABLED
 class GLContextWindowsNT;
@@ -26,6 +29,9 @@ class DisplayServerWindowsNT {
 		uint32_t physical;
 	};
 
+#ifdef FIXED_FUNCTION_ENABLED
+	FixedFunctionWindows *_renderer = nullptr;
+#endif // FIXED_FUNCTION_ENABLED
 #ifdef GLES_ENABLED
 	GLContextWindowsNT *_gl_context = nullptr;
 #endif // GLES_ENABLED
@@ -127,10 +133,14 @@ class DisplayServerWindowsNT {
 
 public:
 	static int get_driver_count();
+	static int get_driver_index(int p_driver);
 	static bool is_gl_driver(const int p_driver);
 	static const char *get_driver_name(const int p_driver);
+	static const char *get_driver_enum_name(const int p_driver);
 
 	Error initialize(const OS::VideoMode &p_mode, const int p_driver, InputDefault &p_input);
+	Error get_initialization_error() const;
+	bool supports_render_targets() const;
 	void show(MainLoop &p_main_loop);
 	void process_events();
 	void process_and_drop_events();
@@ -156,6 +166,7 @@ public:
 
 	HWND get_window() const;
 	void *get_native_handle(const int p_handle_type) const;
+	bool should_render_directly_to_window() const;
 	void make_rendering_thread();
 	void release_rendering_thread();
 	void swap_buffers();

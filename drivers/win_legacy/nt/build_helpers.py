@@ -19,6 +19,8 @@ def configure(env, minimum):
     if env["bits"] not in ("32", "64"):
         fail("Legacy Windows supports bits=32 or bits=64.")
     arch = env["arch"] or ("x86_32" if env["bits"] == "32" else "x86_64")
+    if arch != "x86_32" and (env["d3d7"] or env["d3d3_software"]):
+        fail("D3D7 and D3D3 Software require arch=x86_32 bits=32; disable both for other architectures.")
     if env["lto"] == "auto":
         env["lto"] = "none"
     if env["lto"] == "thin" and not env.get("use_llvm", False):
@@ -44,7 +46,9 @@ def configure(env, minimum):
             ("_WIN32_WINNT", hex(minimum)),
         ]
     )
-    env["win_legacy_windowed"] = env.get("opengl3", False)
+    fixed_function = any(env.get(option, False) for option in ("d3d3_software", "d3d7", "d3d9", "opengl1"))
+    env["fixed_function"] = fixed_function
+    env["win_legacy_windowed"] = fixed_function or env["opengl3"]
     if env.msvc:
         env["LINKFLAGS"].remove("/SUBSYSTEM:CONSOLE")
         env.Append(LINKFLAGS=["/SUBSYSTEM:WINDOWS" if env["win_legacy_windowed"] else "/SUBSYSTEM:CONSOLE"])
@@ -63,8 +67,10 @@ def configure(env, minimum):
         # Set desktop GL headers before SCons creates the GLES source objects.
         env.Append(CPPDEFINES=["GLES_ENABLED", "GLES_OVER_GL", "GLAD_ENABLED"])
         env.Prepend(CPPPATH=["#thirdparty/glad"])
-    if env.get("opengl3", False):
+    if env["opengl3"] or env["opengl1"]:
         system_libs.append("opengl32")
+    if env["d3d7"] or env["d3d3_software"]:
+        system_libs.append("dxguid")
     if env.msvc:
         env.Append(LINKFLAGS=[lib + env["LIBSUFFIX"] for lib in system_libs])
     else:

@@ -16,9 +16,11 @@ Arm builds require LLVM-MinGW. arm32 defaults to Windows 8 (`target_win_version=
 
 Use `target=release_debug` for debug templates, or `tools=yes target=release_debug` for an editor. Select matching templates in the **Windows 7/8/8.1/10** export preset. For Arm exports, select a matching custom template and set **64 Bits** off for arm32 or on for arm64. EXE and ZIP exports support PCKs, console wrappers, and optional native icon/version resource editing on Windows editor hosts.
 
-Godot 3.x's GLES2/GLES3 renderers are enabled by default on x86 and arm64. Select `GLES2` or `GLES3` through `--video-driver`. GLES3 can fall back to GLES2 using the existing project setting. For a dedicated headless build, use `opengl3=no`.
+Godot 3.x's GLES2/GLES3 and [Fixed Function](../../drivers/fixed_function/README.md) are enabled by default on x86 and arm64. Select `GLES2`, `GLES3`, `D3D9` or `OpenGL1` through `--video-driver`. GLES3 can fall back to GLES2 using the existing project setting; Fixed Function can fall back among available backends. Separate-thread rendering is available only with GLES.
 
-arm32 defaults to a headless build because Windows RT has no system OpenGL implementation. Windowed builds require `opengl3=yes` and a compatible graphics implementation.
+D3D7 and D3D3 Software are optional x86_32 backends. For a dedicated headless build, use `opengl3=no d3d7=no d3d9=no opengl1=no d3d3_software=no`.
+
+arm32 defaults to Fixed Function with native D3D9 because Windows RT has no system OpenGL implementation. GLES and OpenGL1 require a compatible graphics implementation.
 
 ## License
 
