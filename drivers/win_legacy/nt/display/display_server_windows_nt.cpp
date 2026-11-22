@@ -591,6 +591,7 @@ LRESULT DisplayServerWindowsNT::_handle_message(const UINT p_message, const WPAR
 			_fullscreen_bounds_dirty = _fullscreen;
 			break;
 		case WM_SYSCOMMAND: {
+			// The NT5 SDK target omits SCF_ISSECURE.
 			enum { SCREENSAVER_SECURE = 0x0001 };
 			// The display idle request does not inhibit ordinary screen savers.
 			if (_keep_screen_on && (p_wparam & 0xfff0) == SC_SCREENSAVE && !(p_wparam & SCREENSAVER_SECURE)) {
