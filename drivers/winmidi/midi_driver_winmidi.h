@@ -59,6 +59,7 @@ public:
 	Error open() override;
 	void close() override;
 	PoolStringArray get_connected_inputs() override;
+	void process();
 
 	~MIDIDriverWinMidi() override;
 };

@@ -125,6 +125,17 @@ void MIDIDriverWinMidi::close() {
 	_message_window = nullptr;
 }
 
+void MIDIDriverWinMidi::process() {
+	MSG message;
+	while (_message_window && PeekMessageW(&message, _message_window, MM_MIM_OPEN, MM_MIM_LONGERROR, PM_REMOVE)) {
+		if (message.message == WM_QUIT) {
+			PostQuitMessage(int(message.wParam));
+			break;
+		}
+		DispatchMessageW(&message);
+	}
+}
+
 MIDIDriverWinMidi::~MIDIDriverWinMidi() {
 	close();
 }

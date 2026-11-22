@@ -2,4 +2,7 @@
 
 Import("env")
 
-env.add_source_files(env.drivers_sources, "*.cpp")
+if env["platform"] != "win_nt6":
+    # Legacy Windows platforms may provide their own filesystem, IP,
+    # and thread implementations, but may share modern Winsock and pipes.
+    env.add_source_files(env.drivers_sources, "*.cpp")
