@@ -143,23 +143,26 @@ def configure_mingw_tools(env, arch):
 
 def validate_toolchain(env, arch):
     """Reject unsupported selections without invoking compiler executables."""
-    if env["platform"] == "win_nt4" and arch != "x86_32":
-        fail("win_nt4 supports arch=x86_32.")
-    if env["platform"] == "win_nt5" and arch not in ("x86_32", "x86_64"):
-        fail("win_nt5 supports arch=x86_32 or arch=x86_64. Use win_nt6 for ARM targets.")
-    if arch not in ("x86_32", "x86_64", "arm32", "arm64"):
-        fail(f"{env['platform']} does not support architecture {arch}. Use x86_32, x86_64, arm32, or arm64.")
+    supported_arches = ("x86_32", "x86_64", "arm32", "arm64") if env["platform"] == "win_nt6" else ("x86_32", "x86_64")
+    if arch not in supported_arches or (env["platform"] in ("win_9x", "win_nt4") and arch != "x86_32"):
+        fail(
+            f"{env['platform']} does not support architecture {arch}. Use x86_32 for 9x/NT4, x86_32/x86_64 for NT5, or x86_32/x86_64/arm32/arm64 for NT6."
+        )
     if env.get("arch") and env["arch"] != arch:
-        fail(f"Requested arch={env['arch']} conflicts with the resolved {arch} target. Use matching arch/bits options.")
+        fail(
+            f"Requested arch={env['arch']} conflicts with the resolved {arch} target. Use matching arch/bits options for an x86 target; other architectures require a platform port."
+        )
     if env["platform"] == "win_nt4" and not env.get("use_mingw", True):
         fail("win_nt4 requires MinGW GCC. Use use_mingw=yes with a qualified x86_32 MSVCRT/POSIX toolchain.")
     if env.get("use_llvm", False) and not env.get("use_mingw", True):
         fail("LLVM builds require LLVM-MinGW, not clang-cl: use use_mingw=yes.")
     if arch in ("arm32", "arm64") and not env.get("use_llvm", False):
-        fail(f"{env['platform']} {arch} requires LLVM-MinGW: use use_mingw=yes use_llvm=yes and MINGW_LLVM_{arch.upper()}_PREFIX.")
-    if env.get("use_llvm", False) and env["platform"] in ("win_nt4", "win_nt5"):
         fail(
-            f"{env['platform']} does not yet support LLVM-MinGW. Use use_llvm=no with a qualified MSVCRT/POSIX GCC toolchain."
+            f"{env['platform']} {arch} requires LLVM-MinGW: use use_mingw=yes use_llvm=yes and MINGW_LLVM_{arch.upper()}_PREFIX."
+        )
+    if env.get("use_llvm", False) and env["platform"] != "win_nt6":
+        fail(
+            f"{env['platform']} does not yet support LLVM-MinGW. Use use_llvm=no with a qualified MSVCRT/POSIX GCC toolchain, or platform=windows for LLVM builds."
         )
 
 
@@ -228,7 +231,7 @@ def configure_msvc(env):
         env.Append(CCFLAGS=["/GL"], ARFLAGS=["/LTCG"], LINKFLAGS=["/LTCG"])
 
 
-def configure_mingw(env, minimum):
+def configure_mingw(env, minimum, windows_9x=False):
     arch = env["arch"]
     if arch is None or arch == "":
         arch = "x86_32" if env["bits"] == "32" else "x86_64"
@@ -250,6 +253,9 @@ def configure_mingw(env, minimum):
         env.Append(CCFLAGS=["-Wa,-mbig-obj"])
     major = minimum >> 8
     minor = minimum & 0xFF
+    if windows_9x:
+        # WINVER uses BCD 0x10/0x90 for 98/ME; PE minor versions are decimal.
+        minor = (minor >> 4) * 10 + (minor & 0xF)
     # MinGW lacks the GS cookie metadata needed by subsystem versions >= 6.3
     # (mingw-w64 bug 968). Preserve the API/OS baseline, including ARM64 Windows 10.
     subsystem_major, subsystem_minor = min((major, minor), (6, 2))
