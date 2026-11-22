@@ -4,11 +4,11 @@ Import("env")
 
 for directory in ("core", "canvas", "geometry", "materials", "scene", "storage", "engine"):
     env.add_source_files(env.drivers_sources, directory + "/*.cpp")
-if env["platform"] in ("windows", "win_nt6"):
+if env["platform"] in ("windows", "win_nt5", "win_nt6"):
     env.add_source_files(env.drivers_sources, "windows/*.cpp")
 
 # Godot 3.x links its test runner in every editor build, including release_debug.
 if env["tools"]:
     env.add_source_files(env.drivers_sources, "tests/*.cpp")
-    if env["platform"] in ("windows", "win_nt6"):
+    if env["platform"] in ("windows", "win_nt5", "win_nt6"):
         env.add_source_files(env.drivers_sources, "windows/tests/*.cpp")

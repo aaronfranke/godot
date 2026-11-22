@@ -70,6 +70,8 @@ This table describes which rendering APIs are available with the given target pl
 
 | Platform     | Arch   | Operating System       | GLES3 | GLES2 | D3D9 | GL1 | D3D7 | D3D3 |
 | ------------ | ------ | ---------------------- | ----- | ----- | ---- | --- | ---- | ---- |
+| `win_nt5`    | x86_32 | Windows 2000/XP+       | ✅    | ✅    | ✅   | ✅  | ✅   | ✅   |
+| `win_nt5`    | x86_64 | Windows XP x64+        | ✅    | ✅    | ✅   | ✅  | ❌   | ❌   |
 | `win_nt6`    | x86_32 | Windows 7/8/8.1+       | ✅    | ✅    | ✅   | ✅  | ✅   | ✅   |
 | `win_nt6`    | x86_64 | Windows 7/8/8.1+       | ✅    | ✅    | ✅   | ✅  | ❌   | ❌   |
 | `win_nt6`    | arm32  | Windows RT 8/8.1/10    | ❌    | ❌    | ✅   | ❌  | ❌   | ❌   |

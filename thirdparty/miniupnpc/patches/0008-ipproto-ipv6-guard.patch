@@ -1,0 +1,15 @@
+--- a/src/minissdpc.c
++++ b/src/minissdpc.c
+@@ -20,10 +20,10 @@
+ #include <ws2tcpip.h>
+ #if defined(_WIN32_WINNT) && _WIN32_WINNT < 0x0501
+ #include <wspiapi.h>
+-#ifdef _MSC_VER
++#if defined(_MSC_VER) && !defined(IPPROTO_IPV6)
+ /* The Windows SDK hides the IPv6 protocol number at the Windows 2000 baseline. */
+ static const int IPPROTO_IPV6 = 41;
+-#endif // _MSC_VER
++#endif // defined(_MSC_VER) && !defined(IPPROTO_IPV6)
+ #endif // defined(_WIN32_WINNT) && _WIN32_WINNT < 0x0501
+ #include <io.h>
+ #include <iphlpapi.h>

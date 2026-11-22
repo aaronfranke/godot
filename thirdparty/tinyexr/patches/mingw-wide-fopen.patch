@@ -1,0 +1,69 @@
+--- a/tinyexr.h
++++ b/tinyexr.h
+@@ -8018,7 +8018,7 @@
+ 
+   FILE *fp = NULL;
+ #ifdef _WIN32
+-#if defined(_MSC_VER) || (defined(MINGW_HAS_SECURE_API) && MINGW_HAS_SECURE_API) // MSVC, MinGW GCC, or Clang
++#if defined(_MSC_VER)
+   errno_t errcode =
+       _wfopen_s(&fp, tinyexr::UTF8ToWchar(filename).c_str(), L"wb");
+   if (errcode != 0) {
+@@ -8026,8 +8026,12 @@
+                              err);
+     return TINYEXR_ERROR_CANT_WRITE_FILE;
+   }
++#elif defined(__MINGW32__)
++  // MSVCRT exports _wfopen_s only from Windows Vista, and MinGW-w64 14 no
++  // longer defines MINGW_HAS_SECURE_API. _wfopen keeps Unicode paths.
++  fp = _wfopen(tinyexr::UTF8ToWchar(filename).c_str(), L"wb");
+ #else
+-  // Unknown compiler or MinGW without MINGW_HAS_SECURE_API.
++  // Unknown compiler.
+   fp = fopen(filename, "wb");
+ #endif
+ #else
+@@ -8088,7 +8092,7 @@
+ 
+   FILE *fp = NULL;
+ #ifdef _WIN32
+-#if defined(_MSC_VER) || (defined(MINGW_HAS_SECURE_API) && MINGW_HAS_SECURE_API) // MSVC, MinGW GCC, or Clang.
++#if defined(_MSC_VER)
+   errno_t errcode =
+     _wfopen_s(&fp, tinyexr::UTF8ToWchar(filename).c_str(), L"wb");
+   if (errcode != 0) {
+@@ -8096,8 +8100,12 @@
+                              err);
+     return TINYEXR_ERROR_CANT_WRITE_FILE;
+   }
++#elif defined(__MINGW32__)
++  // MSVCRT exports _wfopen_s only from Windows Vista, and MinGW-w64 14 no
++  // longer defines MINGW_HAS_SECURE_API. _wfopen keeps Unicode paths.
++  fp = _wfopen(tinyexr::UTF8ToWchar(filename).c_str(), L"wb");
+ #else
+-  // Unknown compiler or MinGW without MINGW_HAS_SECURE_API.
++  // Unknown compiler.
+   fp = fopen(filename, "wb");
+ #endif
+ #else
+@@ -8824,14 +8832,18 @@
+ 
+   FILE *fp = NULL;
+ #ifdef _WIN32
+-#if defined(_MSC_VER) || (defined(MINGW_HAS_SECURE_API) && MINGW_HAS_SECURE_API) // MSVC, MinGW GCC, or Clang.
++#if defined(_MSC_VER)
+   errno_t err = _wfopen_s(&fp, tinyexr::UTF8ToWchar(filename).c_str(), L"rb");
+   if (err != 0) {
+     // TODO(syoyo): return wfopen_s erro code
+     return TINYEXR_ERROR_CANT_OPEN_FILE;
+   }
++#elif defined(__MINGW32__)
++  // MSVCRT exports _wfopen_s only from Windows Vista, and MinGW-w64 14 no
++  // longer defines MINGW_HAS_SECURE_API. _wfopen keeps Unicode paths.
++  fp = _wfopen(tinyexr::UTF8ToWchar(filename).c_str(), L"rb");
+ #else
+-  // Unknown compiler or MinGW without MINGW_HAS_SECURE_API.
++  // Unknown compiler.
+   fp = fopen(filename, "rb");
+ #endif
+ #else
