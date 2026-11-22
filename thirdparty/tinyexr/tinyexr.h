@@ -8028,12 +8028,12 @@ int SaveEXRImageToFile(const EXRImage *exr_image, const EXRHeader *exr_header,
                              err);
     return TINYEXR_ERROR_CANT_WRITE_FILE;
   }
-#elif defined(__MINGW32__)
+#elif defined(__MINGW32__) && !defined(WIN_9X_ENABLED)
   // MSVCRT exports _wfopen_s only from Windows Vista, and MinGW-w64 14 no
   // longer defines MINGW_HAS_SECURE_API. _wfopen keeps Unicode paths.
   fp = _wfopen(tinyexr::UTF8ToWchar(filename).c_str(), L"wb");
 #else
-  // Unknown compiler.
+  // Unknown compiler, or Windows 9x, which needs ANSI paths.
   fp = fopen(filename, "wb");
 #endif
 #else
@@ -8102,12 +8102,12 @@ int SaveEXRMultipartImageToFile(const EXRImage* exr_images,
                              err);
     return TINYEXR_ERROR_CANT_WRITE_FILE;
   }
-#elif defined(__MINGW32__)
+#elif defined(__MINGW32__) && !defined(WIN_9X_ENABLED)
   // MSVCRT exports _wfopen_s only from Windows Vista, and MinGW-w64 14 no
   // longer defines MINGW_HAS_SECURE_API. _wfopen keeps Unicode paths.
   fp = _wfopen(tinyexr::UTF8ToWchar(filename).c_str(), L"wb");
 #else
-  // Unknown compiler.
+  // Unknown compiler, or Windows 9x, which needs ANSI paths.
   fp = fopen(filename, "wb");
 #endif
 #else
@@ -8840,12 +8840,12 @@ int ParseEXRVersionFromFile(EXRVersion *version, const char *filename) {
     // TODO(syoyo): return wfopen_s erro code
     return TINYEXR_ERROR_CANT_OPEN_FILE;
   }
-#elif defined(__MINGW32__)
+#elif defined(__MINGW32__) && !defined(WIN_9X_ENABLED)
   // MSVCRT exports _wfopen_s only from Windows Vista, and MinGW-w64 14 no
   // longer defines MINGW_HAS_SECURE_API. _wfopen keeps Unicode paths.
   fp = _wfopen(tinyexr::UTF8ToWchar(filename).c_str(), L"rb");
 #else
-  // Unknown compiler.
+  // Unknown compiler, or Windows 9x, which needs ANSI paths.
   fp = fopen(filename, "rb");
 #endif
 #else
