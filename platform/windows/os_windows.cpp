@@ -1716,7 +1716,7 @@ Error OS_Windows::initialize(const VideoMode &p_desired, int p_video_driver, int
 
 bool OS_Windows::is_offscreen_gl_available() const {
 #if defined(OPENGL_ENABLED)
-	return gl_context->is_offscreen_available();
+	return gl_context && gl_context->is_offscreen_available();
 #else
 	return false;
 #endif
@@ -1724,6 +1724,9 @@ bool OS_Windows::is_offscreen_gl_available() const {
 
 void OS_Windows::set_offscreen_gl_current(bool p_current) {
 #if defined(OPENGL_ENABLED)
+	if (!gl_context) {
+		return;
+	}
 	if (p_current) {
 		return gl_context->make_offscreen_current();
 	} else {
@@ -2541,9 +2544,9 @@ void *OS_Windows::get_native_handle(int p_handle_type) {
 		case WINDOW_HANDLE:
 			return hWnd;
 		case WINDOW_VIEW:
-			return gl_context->get_hdc();
+			return gl_context ? gl_context->get_hdc() : nullptr;
 		case OPENGL_CONTEXT:
-			return gl_context->get_hglrc();
+			return gl_context ? gl_context->get_hglrc() : nullptr;
 		default:
 			return NULL;
 	}
@@ -3629,15 +3632,21 @@ String OS_Windows::keyboard_get_layout_name(int p_index) const {
 }
 
 void OS_Windows::release_rendering_thread() {
-	gl_context->release_current();
+	if (gl_context) {
+		gl_context->release_current();
+	}
 }
 
 void OS_Windows::make_rendering_thread() {
-	gl_context->make_current();
+	if (gl_context) {
+		gl_context->make_current();
+	}
 }
 
 void OS_Windows::swap_buffers() {
-	gl_context->swap_buffers();
+	if (gl_context) {
+		gl_context->swap_buffers();
+	}
 }
 
 void OS_Windows::force_process_input() {
@@ -3980,6 +3989,12 @@ void OS_Windows::set_current_tablet_driver(const String &p_driver) {
 };
 
 OS_Windows::OS_Windows(HINSTANCE _hInstance) {
+#ifdef OPENGL_ENABLED
+	gl_context = nullptr;
+#endif // OPENGL_ENABLED
+	visual_server = nullptr;
+	wtctx = nullptr;
+	restore_mouse_trails = 0;
 	drop_events = false;
 	key_event_pos = 0;
 	layered_window = false;

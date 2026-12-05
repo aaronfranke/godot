@@ -368,6 +368,10 @@ void Node2D::look_at(const Vector2 &p_pos) {
 }
 
 float Node2D::get_angle_to(const Vector2 &p_pos) const {
+	// Avoid amplifying inverse-transform rounding into an arbitrary angle.
+	if (p_pos == get_global_position()) {
+		return 0;
+	}
 	return (to_local(p_pos) * get_scale()).angle();
 }
 

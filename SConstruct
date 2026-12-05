@@ -302,11 +302,17 @@ for path in module_search_paths:
     modules_detected.update(modules)
 
 # Add module options
+# Apply the platform default before declaring the per-module flags.
+modules_enabled_by_default = env_base["modules_enabled_by_default"]
+if "modules_enabled_by_default" not in ARGUMENTS:
+    modules_enabled_by_default = dict(platform_flags.get(selected_platform, [])).get(
+        "modules_enabled_by_default", modules_enabled_by_default
+    )
 for name, path in modules_detected.items():
     sys.path.insert(0, path)
     import config
 
-    if env_base["modules_enabled_by_default"]:
+    if modules_enabled_by_default:
         enabled = True
         try:
             enabled = config.is_enabled()

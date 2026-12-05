@@ -153,7 +153,8 @@ void NetSocketPosix::make_default() {
 #if defined(WINDOWS_ENABLED)
 	if (_create == NULL) {
 		WSADATA data;
-		WSAStartup(MAKEWORD(2, 2), &data);
+		const int error = WSAStartup(MAKEWORD(2, 2), &data);
+		ERR_FAIL_COND_MSG(error != 0, vformat("Could not initialize Winsock (error %d).", error));
 	}
 #endif
 	_create = _create_func;
@@ -172,6 +173,9 @@ NetSocketPosix::NetSocketPosix() :
 		_sock(SOCK_EMPTY),
 		_ip_type(IP::TYPE_NONE),
 		_is_stream(false) {
+#ifdef WINDOWS_ENABLED
+	_connect_pending = false;
+#endif // WINDOWS_ENABLED
 }
 
 NetSocketPosix::~NetSocketPosix() {
@@ -382,6 +386,9 @@ void NetSocketPosix::close() {
 	_sock = SOCK_EMPTY;
 	_ip_type = IP::TYPE_NONE;
 	_is_stream = false;
+#ifdef WINDOWS_ENABLED
+	_connect_pending = false;
+#endif // WINDOWS_ENABLED
 }
 
 Error NetSocketPosix::bind(IP_Address p_addr, uint16_t p_port) {
@@ -418,6 +425,26 @@ Error NetSocketPosix::connect_to_host(IP_Address p_host, uint16_t p_port) {
 	ERR_FAIL_COND_V(!is_open(), ERR_UNCONFIGURED);
 	ERR_FAIL_COND_V(!_can_use_ip(p_host, false), ERR_INVALID_PARAMETER);
 
+#ifdef WINDOWS_ENABLED
+	if (_connect_pending) {
+		// Winsock providers can reject a repeated WSAConnect with WSAEINVAL while
+		// the first attempt is pending. Poll it and inspect its final error instead.
+		const Error ready = poll(POLL_TYPE_OUT, 0);
+		if (ready == ERR_BUSY) {
+			return ERR_BUSY;
+		}
+		int socket_error = 0;
+		int error_length = int(sizeof(socket_error));
+		if (ready != OK || getsockopt(_sock, SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&socket_error), &error_length) != 0 || socket_error != 0) {
+			print_verbose("Connection to remote host failed.");
+			close();
+			return FAILED;
+		}
+		_connect_pending = false;
+		return OK;
+	}
+#endif // WINDOWS_ENABLED
+
 	struct sockaddr_storage addr;
 	size_t addr_size = _set_addr_storage(&addr, p_host, p_port, _ip_type);
 
@@ -431,6 +458,9 @@ Error NetSocketPosix::connect_to_host(IP_Address p_host, uint16_t p_port) {
 			// Still waiting to connect, try again in a while
 			case ERR_NET_WOULD_BLOCK:
 			case ERR_NET_IN_PROGRESS:
+#ifdef WINDOWS_ENABLED
+				_connect_pending = _is_stream;
+#endif // WINDOWS_ENABLED
 				return ERR_BUSY;
 			default:
 				print_verbose("Connection to remote host failed!");

@@ -159,7 +159,8 @@ void FileDialog::_file_entered(const String &p_file) {
 }
 
 void FileDialog::_save_confirm_pressed() {
-	String f = dir_access->get_current_dir().plus_file(file->get_text());
+	const String f = save_confirm_path;
+	save_confirm_path = String();
 	emit_signal("file_selected", f);
 	hide();
 }
@@ -281,6 +282,7 @@ void FileDialog::_action_pressed() {
 		}
 
 		if (dir_access->file_exists(f)) {
+			save_confirm_path = f;
 			confirm_save->set_text(RTR("File exists, overwrite?"));
 			confirm_save->popup_centered(Size2(200, 80));
 		} else {
@@ -627,15 +629,11 @@ void FileDialog::set_current_path(const String &p_path) {
 	if (!p_path.size()) {
 		return;
 	}
-	int pos = MAX(p_path.rfind("/"), p_path.rfind("\\"));
-	if (pos == -1) {
-		set_current_file(p_path);
-	} else {
-		String dir = p_path.substr(0, pos);
-		String file = p_path.substr(pos + 1, p_path.length());
-		set_current_dir(dir);
-		set_current_file(file);
+	const String base_dir = p_path.get_base_dir();
+	if (!base_dir.empty()) {
+		set_current_dir(base_dir);
 	}
+	set_current_file(p_path.get_file());
 }
 
 void FileDialog::set_root_subfolder(const String &p_root) {
