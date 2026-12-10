@@ -2,9 +2,7 @@
 
 Import("env")
 
-import os
-from platform_methods import run_in_subprocess
-import platform_windows_builders
+from drivers.windows import build_helpers
 
 common_win = [
     "godot_windows.cpp",
@@ -31,6 +29,5 @@ if env["vsproj"]:
     for x in common_win:
         env.vs_srcs += ["platform/windows/" + str(x)]
 
-if not os.getenv("VCINSTALLDIR"):
-    if env["debug_symbols"] and env["separate_debug_symbols"]:
-        env.AddPostAction(prog, run_in_subprocess(platform_windows_builders.make_debug_mingw))
+if not env.msvc:
+    build_helpers.configure_debug_symbols(env, prog)

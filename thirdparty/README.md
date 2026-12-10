@@ -70,7 +70,8 @@ relevant files from the latest Embree release and apply some automatic changes.
 Some changes have been made in order to remove exceptions and fix minor build errors.
 They are marked with `// -- GODOT start --` and `// -- GODOT end --`
 comments. Apply the patches in the `patches/` folder when syncing on newer upstream
-commits.
+commits. The `windows-arm64.patch` patch adds Windows ARM64 allocation, bit-scan,
+and compiler compatibility fixes.
 
 
 ## enet

@@ -15,6 +15,7 @@
 #include "../../include/embree3/rtcore.h"
 
 #include <list>
+#include <exception>
 
 namespace embree
 {

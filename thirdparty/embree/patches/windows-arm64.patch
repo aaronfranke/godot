@@ -1,0 +1,123 @@
+diff --git a/thirdparty/embree/common/simd/arm/sse2neon.h b/thirdparty/embree/common/simd/arm/sse2neon.h
+index 43416662d7..c4867973aa 100644
+--- a/thirdparty/embree/common/simd/arm/sse2neon.h
++++ b/thirdparty/embree/common/simd/arm/sse2neon.h
+@@ -93,6 +93,9 @@
+ 
+ #include <stdint.h>
+ #include <stdlib.h>
++#ifdef _WIN32
++#include <malloc.h>
++#endif
+ 
+ /* Architecture-specific build options */
+ /* FIXME: #pragma GCC push_options is only available on GCC */
+@@ -1733,7 +1736,11 @@ FORCE_INLINE __m128 _mm_div_ss(__m128 a, __m128 b)
+ // https://software.intel.com/sites/landingpage/IntrinsicsGuide/#text=_mm_free
+ FORCE_INLINE void _mm_free(void *addr)
+ {
++#ifdef _WIN32
++    _aligned_free(addr);
++#else
+     free(addr);
++#endif
+ }
+ 
+ // Macro: Get the flush zero bits from the MXCSR control and status register.
+@@ -1918,6 +1925,9 @@ FORCE_INLINE __m128i _mm_loadu_si64(const void *p)
+ //         cpp-compiler-developer-guide-and-reference-allocating-and-freeing-aligned-memory-blocks
+ FORCE_INLINE void *_mm_malloc(size_t size, size_t align)
+ {
++#ifdef _WIN32
++    return _aligned_malloc(size, align);
++#else
+     void *ptr;
+     if (align == 1)
+         return malloc(size);
+@@ -1926,6 +1936,7 @@ FORCE_INLINE void *_mm_malloc(size_t size, size_t align)
+     if (!posix_memalign(&ptr, align, size))
+         return ptr;
+     return NULL;
++#endif
+ }
+ 
+ // Conditionally store 8-bit integer elements from a into memory using mask
+diff --git a/thirdparty/embree/common/sys/intrinsics.h b/thirdparty/embree/common/sys/intrinsics.h
+index 2c2f6eccda..1fa9301138 100644
+--- a/thirdparty/embree/common/sys/intrinsics.h
++++ b/thirdparty/embree/common/sys/intrinsics.h
+@@ -89,7 +89,7 @@ namespace embree
+ #endif
+   }
+   
+-#if defined(__X86_64__)
++#if defined(__64BIT__)
+   __forceinline size_t bsf(size_t v) {
+ #if defined(__AVX2__) 
+     return _tzcnt_u64(v);
+@@ -113,7 +113,7 @@ namespace embree
+     return i;
+   }
+   
+-#if defined(__X86_64__)
++#if defined(__64BIT__)
+   __forceinline size_t bscf(size_t& v) 
+   {
+     size_t i = bsf(v);
+@@ -138,7 +138,7 @@ namespace embree
+ #endif
+   }
+   
+-#if defined(__X86_64__)
++#if defined(__64BIT__)
+   __forceinline size_t bsr(size_t v) {
+ #if defined(__AVX2__) 
+     return 63 -_lzcnt_u64(v);
+@@ -170,7 +170,7 @@ namespace embree
+     long r = v; _bittestandreset(&r,i); return r;
+   }
+   
+-#if defined(__X86_64__)
++#if defined(__64BIT__)
+   
+   __forceinline size_t btc(size_t v, size_t i) {
+     size_t r = v; _bittestandcomplement64((__int64*)&r,i); return r;
+diff --git a/thirdparty/embree/common/sys/vector.h b/thirdparty/embree/common/sys/vector.h
+index d05e1deb18..7057a386fa 100644
+--- a/thirdparty/embree/common/sys/vector.h
++++ b/thirdparty/embree/common/sys/vector.h
+@@ -5,6 +5,7 @@
+ 
+ #include "alloc.h"
+ #include <algorithm>
++#include <type_traits>
+ 
+ namespace embree
+ {
+diff --git a/thirdparty/embree/common/tasking/taskschedulerinternal.h b/thirdparty/embree/common/tasking/taskschedulerinternal.h
+index 6cc2495195..ec7bb5af35 100644
+--- a/thirdparty/embree/common/tasking/taskschedulerinternal.h
++++ b/thirdparty/embree/common/tasking/taskschedulerinternal.h
+@@ -15,6 +15,7 @@
+ #include "../../include/embree3/rtcore.h"
+ 
+ #include <list>
++#include <exception>
+ 
+ namespace embree
+ {
+diff --git a/thirdparty/embree/include/embree3/rtcore_common.h b/thirdparty/embree/include/embree3/rtcore_common.h
+index 894628e47c..72a6aa5124 100644
+--- a/thirdparty/embree/include/embree3/rtcore_common.h
++++ b/thirdparty/embree/include/embree3/rtcore_common.h
+@@ -11,8 +11,8 @@
+ 
+ RTC_NAMESPACE_BEGIN
+ 
+-#if defined(_WIN32)
+-#if defined(_M_X64)
++#if defined(_WIN32) && !defined(__MINGW32__)
++#if defined(_WIN64)
+ typedef long long ssize_t;
+ #else
+ typedef int ssize_t;

@@ -487,13 +487,19 @@ def use_windows_spawn_fix(self, platform=None):
         return rv
 
     def mySpawn(sh, escape, cmd, args, env):
+        is_ar = cmd.endswith("ar")
+        # Windows CreateProcess does not search the supplied child environment's
+        # PATH when shell=False. Resolve here, and quote paths containing spaces.
+        command_path = cmd if os.path.isfile(cmd) else self.WhereIs(cmd, path=env.get("PATH"))
+        if command_path:
+            cmd = subprocess.list2cmdline([command_path])
 
         newargs = " ".join(args[1:])
         cmdline = cmd + " " + newargs
 
         rv = 0
         env = {str(key): str(value) for key, value in iteritems(env)}
-        if len(cmdline) > 32000 and cmd.endswith("ar"):
+        if len(cmdline) > 32000 and is_ar:
             cmdline = cmd + " " + args[1] + " " + args[2] + " "
             for i in range(3, len(args)):
                 rv = mySubProcess(cmdline + args[i], env)
@@ -1079,7 +1085,11 @@ def is_apple_clang(env):
     if not using_clang(env):
         return False
     try:
-        version = subprocess.check_output(shlex.split(env.subst(env["CXX"])) + ["--version"]).strip().decode("utf-8")
+        version = (
+            subprocess.check_output(shlex.split(env.subst(env["CXX"])) + ["--version"], env=env["ENV"])
+            .strip()
+            .decode("utf-8")
+        )
     except (subprocess.CalledProcessError, OSError):
         print_warning("Couldn't parse CXX environment variable to infer compiler version.")
         return False
@@ -1095,7 +1105,11 @@ def get_compiler_version(env):
         # Not using -dumpversion as some GCC distros only return major, and
         # Clang used to return hardcoded 4.2.1: # https://reviews.llvm.org/D56803
         try:
-            version = decode_utf8(subprocess.check_output([env.subst(env["CXX"]), "--version"]).strip())
+            version = decode_utf8(
+                subprocess.check_output(
+                    [env.WhereIs(env.subst(env["CXX"])) or env.subst(env["CXX"]), "--version"], env=env["ENV"]
+                ).strip()
+            )
         except (subprocess.CalledProcessError, OSError):
             print("Couldn't parse CXX environment variable to infer compiler version.")
             return None
@@ -1173,7 +1187,10 @@ def get_compiler_version_ex(env):
     # Clang used to return hardcoded 4.2.1: # https://reviews.llvm.org/D56803
     try:
         version = subprocess.check_output(
-            shlex.split(env.subst(env["CXX"]), posix=False) + ["--version"], shell=(os.name == "nt"), encoding="utf-8"
+            shlex.split(env.subst(env["CXX"]), posix=False) + ["--version"],
+            shell=(os.name == "nt"),
+            encoding="utf-8",
+            env=env["ENV"],
         ).strip()
     except (subprocess.CalledProcessError, OSError):
         print_warning("Couldn't parse CXX environment variable to infer compiler version.")
@@ -1233,7 +1250,11 @@ def is_vanilla_clang(env):
     if not using_clang(env):
         return False
     try:
-        version = decode_utf8(subprocess.check_output([env.subst(env["CXX"]), "--version"]).strip())
+        version = decode_utf8(
+            subprocess.check_output(
+                [env.WhereIs(env.subst(env["CXX"])) or env.subst(env["CXX"]), "--version"], env=env["ENV"]
+            ).strip()
+        )
     except (subprocess.CalledProcessError, OSError):
         print("Couldn't parse CXX environment variable to infer compiler version.")
         return False

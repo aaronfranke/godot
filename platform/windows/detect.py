@@ -1,5 +1,9 @@
 import methods
 import os
+import sys
+
+# Reuse compiler discovery only; the modern platform keeps its own runtime and flags.
+from drivers.windows import build_helpers as windows_build
 
 # To match other platforms
 STACK_SIZE = 8388608
@@ -27,6 +31,22 @@ def can_build():
         return True
 
     if os.name == "posix":
+        from SCons.Script import ARGUMENTS
+
+        # Explicit toolchains are validated during configuration. Do not hide
+        # Windows when only LLVM-MinGW or a compiler outside PATH is installed.
+        prefixes = ["MINGW_PREFIX"]
+        for compiler in ("GCC", "LLVM"):
+            for arch in ("X86_32", "X86_64", "ARM64"):
+                prefixes.append(f"MINGW_{compiler}_{arch}_PREFIX")
+        if (
+            any(option in ARGUMENTS for option in ("mingw_prefix", "mingw_prefix_32", "mingw_prefix_64"))
+            or ARGUMENTS.get("arch") == "arm64"
+            or methods.get_cmdline_bool("use_llvm", False)
+            or any(os.getenv(prefix) for prefix in prefixes)
+        ):
+            return True
+
         # Cross-compiling with MinGW-w64 (old MinGW32 is not supported)
         mingw32 = "i686-w64-mingw32-"
         mingw64 = "x86_64-w64-mingw32-"
@@ -58,18 +78,19 @@ def get_opts():
         mingw64 = os.getenv("MINGW64_PREFIX")
 
     return [
+        ("mingw_prefix", "Optional MinGW-w64 toolchain root (overrides environment discovery)", ""),
         ("mingw_prefix_32", "MinGW prefix (Win32)", mingw32),
         ("mingw_prefix_64", "MinGW prefix (Win64)", mingw64),
         # Targeted Windows version: 7 (and later), minimum supported version
         # XP support dropped after EOL due to missing API for IPv6 and other issues
         # Vista support dropped after EOL due to GH-10243
-        ("target_win_version", "Targeted Windows version, >= 0x0601 (Windows 7)", "0x0601"),
+        ("target_win_version", "Targeted Windows version (auto: Windows 7 on x86, Windows 10 on ARM64)", "auto"),
         BoolVariable("debug_symbols", "Add debugging symbols to release/release_debug builds", True),
         EnumVariable("windows_subsystem", "Windows subsystem", "gui", ("gui", "console")),
         BoolVariable("separate_debug_symbols", "Create a separate file containing debugging symbols", False),
         ("msvc_version", "MSVC version to use. Ignored if VCINSTALLDIR is set in shell env.", None),
         BoolVariable("use_mingw", "Use the Mingw compiler, even if MSVC is installed.", False),
-        BoolVariable("use_llvm", "Use the LLVM compiler", False),
+        BoolVariable("use_llvm", "Use the LLVM compiler", '${arch == "arm64"}'),
         BoolVariable("use_static_cpp", "Link MinGW/MSVC C++ runtime libraries statically", True),
         BoolVariable("use_asan", "Use address sanitizer (ASAN)", False),
         BoolVariable("incremental_link", "Use MSVC incremental linking. May increase or decrease build times.", False),
@@ -81,21 +102,34 @@ def get_flags():
 
 
 def build_res_file(target, source, env):
-    if env["bits"] == "32":
-        cmdbase = env["mingw_prefix_32"]
-    else:
-        cmdbase = env["mingw_prefix_64"]
-    cmdbase = cmdbase + "windres --include-dir . "
     import subprocess
 
-    for x in range(len(source)):
-        cmd = cmdbase + "-i " + str(source[x]) + " -o " + str(target[x])
-        try:
-            out = subprocess.Popen(cmd, shell=True, stderr=subprocess.PIPE).communicate()
-            if len(out[1]):
-                return 1
-        except Exception:
-            return 1
+    preprocessor = []
+    if not env["use_llvm"]:
+        # GNU windres otherwise builds an unquoted absolute preprocessor path.
+        # Use the compiler selected on PATH, including toolchains installed in spaces.
+        preprocessor = [
+            "--preprocessor",
+            env["CC"],
+            "--preprocessor-arg=-E",
+            "--preprocessor-arg=-xc",
+            "--preprocessor-arg=-DRC_INVOKED",
+        ]
+    for src, dst in zip(source, target):
+        subprocess.run(
+            [os.path.join(env["windows_mingw_bin"], env["RC"])]
+            + preprocessor
+            + [
+                "--include-dir",
+                ".",
+                "-i",
+                str(src),
+                "-o",
+                str(dst),
+            ],
+            env=env["ENV"],
+            check=True,
+        )
     return 0
 
 
@@ -324,7 +358,8 @@ def configure_mingw(env):
     ## Build type
 
     if env["target"] == "release":
-        env.Append(CCFLAGS=["-msse2"])
+        if env["arch"] != "arm64":
+            env.Append(CCFLAGS=["-msse2"])
 
         if env["optimize"] == "speed":  # optimize for speed (default)
             if env["bits"] == "64":
@@ -374,33 +409,27 @@ def configure_mingw(env):
         else:  # default to 64-bit on Linux
             env["bits"] = "64"
 
-    mingw_prefix = ""
-
-    if env["bits"] == "32":
-        if env["use_static_cpp"]:
-            env.Append(LINKFLAGS=["-static"])
-            env.Append(LINKFLAGS=["-static-libgcc"])
-            env.Append(LINKFLAGS=["-static-libstdc++"])
-        mingw_prefix = env["mingw_prefix_32"]
-    else:
-        if env["use_static_cpp"]:
-            env.Append(LINKFLAGS=["-static"])
-        mingw_prefix = env["mingw_prefix_64"]
-
+    arch = env["arch"] or ("x86_32" if env["bits"] == "32" else "x86_64")
+    windows_build.configure_mingw_tools(env, arch)
     if env["use_llvm"]:
-        env["CC"] = mingw_prefix + "clang"
-        env["CXX"] = mingw_prefix + "clang++"
-        env["AS"] = mingw_prefix + "as"
-        env["AR"] = mingw_prefix + "ar"
-        env["RANLIB"] = mingw_prefix + "ranlib"
+        env["AS"] = env["CC"]
+        env.Append(ASFLAGS=["-c"])
+    if env["use_static_cpp"]:
+        env.Append(LINKFLAGS=["-static"])
+        if arch == "x86_32" and not env["use_llvm"]:
+            env.Append(LINKFLAGS=["-static-libgcc", "-static-libstdc++"])
+    if arch == "arm64":
+        # LLVM-MinGW ARM64 load-config metadata needs the 6.2 subsystem header.
+        # Keep the Windows 10 API/OS floor; newer subsystem headers fail at load time.
+        version = int(env["target_win_version"], 0)
+        env.Append(
+            LINKFLAGS=[
+                f"-Wl,--major-os-version,{version >> 8},--minor-os-version,{version & 0xFF}",
+                "-Wl,--major-subsystem-version,6,--minor-subsystem-version,2",
+            ]
+        )
     else:
-        env["CC"] = mingw_prefix + "gcc"
-        env["CXX"] = mingw_prefix + "g++"
-        env["AS"] = mingw_prefix + "as"
-        env["AR"] = mingw_prefix + "gcc-ar"
-        env["RANLIB"] = mingw_prefix + "gcc-ranlib"
-
-    env["x86_libtheora_opt_gcc"] = True
+        env["x86_libtheora_opt_gcc"] = True
 
     ## LTO
 
@@ -464,6 +493,27 @@ def configure_mingw(env):
 
 
 def configure(env):
+    if env["arch"] not in ("", "x86_32", "x86_64", "arm64"):
+        windows_build.fail("Windows supports x86_32, x86_64, and arm64.")
+    if env["use_mingw"]:
+        windows_build.resolve_arch_bits(env)
+    if env["arch"] == "arm64":
+        if env["bits"] not in ("default", "64"):
+            windows_build.fail("arch=arm64 requires bits=64 (or omit bits).")
+        env["bits"] = "64"
+        if not env["use_mingw"]:
+            windows_build.fail("Windows ARM64 requires LLVM-MinGW: use use_mingw=yes use_llvm=yes.")
+    minimum = 0x0A00 if env["arch"] == "arm64" else 0x0601
+    if env["target_win_version"] == "auto":
+        env["target_win_version"] = f"0x{minimum:04X}"
+    version = minimum
+    try:
+        version = int(env["target_win_version"], 0)
+    except ValueError:
+        windows_build.fail("target_win_version must be auto or a numeric Windows version such as 0x0A00.")
+    if version < minimum:
+        windows_build.fail(f"{env['arch'] or 'x86'} requires target_win_version >= 0x{minimum:04X}.")
+
     # At this point the env has been set up with basic tools/compilers.
     env.Prepend(CPPPATH=["#platform/windows"])
 

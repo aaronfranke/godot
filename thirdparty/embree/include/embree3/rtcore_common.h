@@ -11,8 +11,8 @@
 
 RTC_NAMESPACE_BEGIN
 
-#if defined(_WIN32)
-#if defined(_M_X64)
+#if defined(_WIN32) && !defined(__MINGW32__)
+#if defined(_WIN64)
 typedef long long ssize_t;
 #else
 typedef int ssize_t;

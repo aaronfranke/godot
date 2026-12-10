@@ -70,7 +70,7 @@ if env["builtin_embree"]:
         if env["arch"] in ["x86", "x86_64"]:
             env_raycast.Append(CCFLAGS=["-msse2", "-mxsave"])
 
-        if env["platform"] == "windows":
+        if env["platform"] == "windows" and env["arch"] != "arm64":
             env_raycast.Append(CCFLAGS=["-mstackrealign"])
 
     if env["platform"] == "windows":
