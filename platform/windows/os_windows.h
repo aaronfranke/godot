@@ -143,7 +143,8 @@ typedef BOOL(WINAPI *WTPacketPtr)(HANDLE p_ctx, UINT p_param, LPVOID p_packets);
 typedef BOOL(WINAPI *WTEnablePtr)(HANDLE p_ctx, BOOL p_enable);
 
 // Windows Ink API
-#ifndef POINTER_STRUCTURES
+// Windows 8 and newer SDK targets already declare the pointer structures.
+#if !defined(POINTER_STRUCTURES) && _WIN32_WINNT < 0x0602
 
 #define POINTER_STRUCTURES
 

@@ -53,7 +53,7 @@
 #include <stdlib.h>
 #endif
 
-#if defined(MINGW_ENABLED) || defined(_MSC_VER)
+#ifdef _MSC_VER
 #define snprintf _snprintf_s
 #endif
 
