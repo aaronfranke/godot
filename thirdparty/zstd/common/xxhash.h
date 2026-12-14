@@ -1007,7 +1007,7 @@ struct XXH64_state_s {
 #  define XXH_ALIGN(n)      alignas(n)
 #elif defined(__GNUC__)
 #  define XXH_ALIGN(n)      __attribute__ ((aligned(n)))
-#elif defined(_MSC_VER)
+#elif defined(_MSC_VER) && !defined(__clang__)
 #  define XXH_ALIGN(n)      __declspec(align(n))
 #else
 #  define XXH_ALIGN(n)   /* disabled */
@@ -1749,7 +1749,7 @@ static int XXH_isLittleEndian(void)
 #  define XXH_rotl32 __builtin_rotateleft32
 #  define XXH_rotl64 __builtin_rotateleft64
 /* Note: although _rotl exists for minGW (GCC under windows), performance seems poor */
-#elif defined(_MSC_VER)
+#elif defined(_MSC_VER) && !defined(__clang__)
 #  define XXH_rotl32(x,r) _rotl(x,r)
 #  define XXH_rotl64(x,r) _rotl64(x,r)
 #else
@@ -1765,9 +1765,9 @@ static int XXH_isLittleEndian(void)
  * @param x The 32-bit integer to byteswap.
  * @return @p x, byteswapped.
  */
-#if defined(_MSC_VER)     /* Visual Studio */
+#if defined(_MSC_VER) && !defined(__clang__)     /* Visual Studio */
 #  define XXH_swap32 _byteswap_ulong
-#elif XXH_GCC_VERSION >= 403
+#elif XXH_GCC_VERSION >= 403 || XXH_HAS_BUILTIN(__builtin_bswap32)
 #  define XXH_swap32 __builtin_bswap32
 #else
 static xxh_u32 XXH_swap32 (xxh_u32 x)
@@ -2307,9 +2307,9 @@ static xxh_u64 XXH_read64(const void* memPtr)
 
 #endif   /* XXH_FORCE_DIRECT_MEMORY_ACCESS */
 
-#if defined(_MSC_VER)     /* Visual Studio */
+#if defined(_MSC_VER) && !defined(__clang__)     /* Visual Studio */
 #  define XXH_swap64 _byteswap_uint64
-#elif XXH_GCC_VERSION >= 403
+#elif XXH_GCC_VERSION >= 403 || XXH_HAS_BUILTIN(__builtin_bswap64)
 #  define XXH_swap64 __builtin_bswap64
 #else
 static xxh_u64 XXH_swap64(xxh_u64 x)
@@ -2690,7 +2690,7 @@ XXH_PUBLIC_API XXH64_hash_t XXH64_hashFromCanonical(const XXH64_canonical_t* src
 #  endif
 #endif
 
-#if defined(_MSC_VER)
+#if defined(_MSC_VER) && !defined(__clang__)
 #  include <intrin.h>
 #endif
 
@@ -3230,7 +3230,7 @@ XXH_mult32to64(xxh_u64 x, xxh_u64 y)
 {
    return (x & 0xFFFFFFFF) * (y & 0xFFFFFFFF);
 }
-#elif defined(_MSC_VER) && defined(_M_IX86)
+#elif defined(_MSC_VER) && !defined(__clang__) && defined(_M_IX86)
 #    define XXH_mult32to64(x, y) __emulu((unsigned)(x), (unsigned)(y))
 #else
 /*
@@ -3287,7 +3287,7 @@ XXH_mult64to128(xxh_u64 lhs, xxh_u64 rhs)
      *
      * This compiles to single operand MUL on x64.
      */
-#elif (defined(_M_X64) || defined(_M_IA64)) && !defined(_M_ARM64EC)
+#elif (defined(_M_X64) || defined(_M_IA64)) && !defined(_M_ARM64EC) && !defined(__clang__)
 
 #ifndef _MSC_VER
 #   pragma intrinsic(_umul128)
@@ -3304,7 +3304,7 @@ XXH_mult64to128(xxh_u64 lhs, xxh_u64 rhs)
      *
      * This compiles to the same MUL + UMULH as GCC/Clang's __uint128_t method.
      */
-#elif defined(_M_ARM64) || defined(_M_ARM64EC)
+#elif (defined(_M_ARM64) || defined(_M_ARM64EC)) && !defined(__clang__)
 
 #ifndef _MSC_VER
 #   pragma intrinsic(__umulh)

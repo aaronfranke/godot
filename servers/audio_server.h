@@ -39,6 +39,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 
 class AudioDriverDummy;
 class AudioStream;
@@ -295,7 +296,7 @@ private:
 		void *userdata;
 
 		bool operator<(const CallbackItem &p_item) const {
-			return (callback == p_item.callback ? userdata < p_item.userdata : callback < p_item.callback);
+			return callback == p_item.callback ? std::less<void *>()(userdata, p_item.userdata) : std::less<AudioCallback>()(callback, p_item.callback);
 		}
 	};
 

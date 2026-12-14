@@ -50,7 +50,16 @@ def resolve_arch_bits(env):
     from SCons.Script import ARGUMENTS
 
     arch = env["arch"]
-    bits = {"x86_32": "32", "x86_64": "64", "arm32": "32", "arm64": "64"}.get(arch)
+    bits = {
+        "x86_32": "32",
+        "x86_64": "64",
+        "arm32": "32",
+        "arm64": "64",
+        "ppc32": "32",
+        "mips": "32",
+        "alpha": "32",
+        "ia64": "64",
+    }.get(arch)
     if bits:
         if "bits" in ARGUMENTS and env["bits"] not in ("default", bits):
             fail(f"arch={arch} requires bits={bits}, not bits={env['bits']}.")
@@ -193,11 +202,22 @@ def link_crt_thread_atexit(env):
 
 def validate_toolchain(env, arch):
     """Reject unsupported selections without invoking compiler executables."""
+    from drivers.win_legacy.common import msvc_llvm
+
+    if env.get("nt_compile_check", False) and arch not in msvc_llvm.TARGETS:
+        fail("nt_compile_check is only available for experimental Microsoft-ABI LLVM architectures.")
+    if arch in msvc_llvm.TARGETS:
+        expected_platform = "win_nt5" if arch == "ia64" else "win_nt4"
+        if env["platform"] != expected_platform:
+            fail(f"Experimental {arch} requires platform={expected_platform}.")
+        if env.get("use_mingw", True) or not env.get("use_llvm", False):
+            fail(
+                f"{arch} requires Microsoft-ABI LLVM: use use_mingw=no use_llvm=yes and MSVC_LLVM_{arch.upper()}_PREFIX."
+            )
+        return
     supported_arches = ("x86_32", "x86_64", "arm32", "arm64") if env["platform"] == "win_nt6" else ("x86_32", "x86_64")
     if arch not in supported_arches or (env["platform"] in ("win_9x", "win_nt4") and arch != "x86_32"):
-        fail(
-            f"{env['platform']} does not support architecture {arch}. Use x86_32 for 9x/NT4, x86_32/x86_64 for NT5, or x86_32/x86_64/arm32/arm64 for NT6."
-        )
+        fail(f"{env['platform']} does not support architecture {arch}.")
     if env.get("arch") and env["arch"] != arch:
         fail(
             f"Requested arch={env['arch']} conflicts with the resolved {arch} target. Use matching arch/bits options for an x86 target; other architectures require a platform port."
@@ -326,12 +346,12 @@ def configure_mingw(env, minimum, windows_9x=False):
         env.Append(CCFLAGS=[lto_flag], LINKFLAGS=[lto_flag])
 
 
-def get_opts(llvm_default=False):
+def get_opts(llvm_default=False, mingw_default=True):
     from SCons.Variables import BoolVariable
 
     return [
-        BoolVariable("use_llvm", "Use LLVM-MinGW (available on win_nt6)", llvm_default),
-        BoolVariable("use_mingw", "Use MinGW GCC (required for portability to old Windows)", True),
+        BoolVariable("use_llvm", "Use LLVM-MinGW on NT6 or experimental Microsoft-ABI LLVM on NT4/NT5", llvm_default),
+        BoolVariable("use_mingw", "Use MinGW GCC (disable for experimental Microsoft-ABI LLVM)", mingw_default),
         ("mingw_prefix", "Optional MinGW-w64 toolchain root (overrides environment discovery)", ""),
         ("mingw_prefix_32", "i686 MinGW compiler prefix", os.getenv("MINGW32_PREFIX", "")),
         ("mingw_prefix_64", "x86_64 MinGW compiler prefix", os.getenv("MINGW64_PREFIX", "")),

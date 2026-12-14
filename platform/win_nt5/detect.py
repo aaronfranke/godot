@@ -10,7 +10,7 @@ def get_name():
 
 
 def get_supported_arches():
-    return ["x86_32", "x86_64"]
+    return ["x86_32", "x86_64", "ia64"]
 
 
 def can_build():
@@ -20,18 +20,24 @@ def can_build():
 def get_opts():
     from SCons.Variables import BoolVariable
 
-    return nt_build.get_opts() + [
-        (
-            "target_win_version",
-            "Minimum Windows NT version (auto = 0x0500/2000 for x86_32, or 0x0502/XPx64 for x86_64)",
-            "auto",
-        ),
-        BoolVariable("d3d3_software", "Build Fixed Function D3D3 Software (x86_32 only)", False),
-        BoolVariable("d3d7", "Build Fixed Function D3D7 (x86_32 only)", '${arch in ("", "x86_32") and bits != "64"}'),
-        BoolVariable("d3d9", "Build Fixed Function D3D9", True),
-        BoolVariable("opengl1", "Build Fixed Function OpenGL1", True),
-        BoolVariable("opengl3", "Build the existing GLES2/GLES3 renderers", False),
-    ]
+    return (
+        nt_build.get_opts(llvm_default='${arch == "ia64"}', mingw_default='${not (arch == "ia64")}')
+        + [
+            (
+                "target_win_version",
+                "Minimum Windows NT version (auto = 0x0500/2000 for x86_32, 0x0502/XPx64 for x86_64, or 0x0501/XP for ia64)",
+                "auto",
+            ),
+            BoolVariable("d3d3_software", "Build Fixed Function D3D3 Software (x86_32 only)", False),
+            BoolVariable(
+                "d3d7", "Build Fixed Function D3D7 (x86_32 only)", '${arch in ("", "x86_32") and bits != "64"}'
+            ),
+            BoolVariable("d3d9", "Build Fixed Function D3D9", True),
+            BoolVariable("opengl1", "Build Fixed Function OpenGL1", True),
+            BoolVariable("opengl3", "Build the existing GLES2/GLES3 renderers", False),
+        ]
+        + nt_build.get_msvc_llvm_opts()
+    )
 
 
 def get_flags():
@@ -43,7 +49,9 @@ def configure(env):
     if env["bits"] == "default":
         env["bits"] = "32"
     floor = 0x0500
-    if env["bits"] == "64" and floor < 0x0502:
+    if env["arch"] == "ia64":
+        floor = 0x0501
+    elif env["bits"] == "64":
         floor = 0x0502
     minimum = floor
     try:

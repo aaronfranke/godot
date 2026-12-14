@@ -1,0 +1,137 @@
+Select Clang builtins for bit scans and byte swaps and limit x86 intrinsic includes.
+
+diff --git a/common/bits.h b/common/bits.h
+index def56c474c..8eededb2c3 100644
+--- a/common/bits.h
++++ b/common/bits.h
+@@ -28,7 +28,7 @@ MEM_STATIC unsigned ZSTD_countTrailingZeros32_fallback(U32 val)
+ MEM_STATIC unsigned ZSTD_countTrailingZeros32(U32 val)
+ {
+     assert(val != 0);
+-#   if defined(_MSC_VER)
++#   if defined(_MSC_VER) && !defined(__clang__)
+ #       if STATIC_BMI2 == 1
+             return (unsigned)_tzcnt_u32(val);
+ #       else
+@@ -41,7 +41,7 @@ MEM_STATIC unsigned ZSTD_countTrailingZeros32(U32 val)
+                 __assume(0);
+             }
+ #       endif
+-#   elif defined(__GNUC__) && (__GNUC__ >= 4)
++#   elif defined(__clang__) || (defined(__GNUC__) && (__GNUC__ >= 4))
+         return (unsigned)__builtin_ctz(val);
+ #   else
+         return ZSTD_countTrailingZeros32_fallback(val);
+@@ -67,7 +67,7 @@ MEM_STATIC unsigned ZSTD_countLeadingZeros32_fallback(U32 val) {
+ MEM_STATIC unsigned ZSTD_countLeadingZeros32(U32 val)
+ {
+     assert(val != 0);
+-#   if defined(_MSC_VER)
++#   if defined(_MSC_VER) && !defined(__clang__)
+ #       if STATIC_BMI2 == 1
+             return (unsigned)_lzcnt_u32(val);
+ #       else
+@@ -80,7 +80,7 @@ MEM_STATIC unsigned ZSTD_countLeadingZeros32(U32 val)
+                 __assume(0);
+             }
+ #       endif
+-#   elif defined(__GNUC__) && (__GNUC__ >= 4)
++#   elif defined(__clang__) || (defined(__GNUC__) && (__GNUC__ >= 4))
+         return (unsigned)__builtin_clz(val);
+ #   else
+         return ZSTD_countLeadingZeros32_fallback(val);
+@@ -90,7 +90,7 @@ MEM_STATIC unsigned ZSTD_countLeadingZeros32(U32 val)
+ MEM_STATIC unsigned ZSTD_countTrailingZeros64(U64 val)
+ {
+     assert(val != 0);
+-#   if defined(_MSC_VER) && defined(_WIN64)
++#   if defined(_MSC_VER) && !defined(__clang__) && defined(_WIN64)
+ #       if STATIC_BMI2 == 1
+             return (unsigned)_tzcnt_u64(val);
+ #       else
+@@ -103,7 +103,7 @@ MEM_STATIC unsigned ZSTD_countTrailingZeros64(U64 val)
+                 __assume(0);
+             }
+ #       endif
+-#   elif defined(__GNUC__) && (__GNUC__ >= 4) && defined(__LP64__)
++#   elif defined(__clang__) || (defined(__GNUC__) && (__GNUC__ >= 4)) && defined(__LP64__)
+         return (unsigned)__builtin_ctzll(val);
+ #   else
+         {
+@@ -121,7 +121,7 @@ MEM_STATIC unsigned ZSTD_countTrailingZeros64(U64 val)
+ MEM_STATIC unsigned ZSTD_countLeadingZeros64(U64 val)
+ {
+     assert(val != 0);
+-#   if defined(_MSC_VER) && defined(_WIN64)
++#   if defined(_MSC_VER) && !defined(__clang__) && defined(_WIN64)
+ #       if STATIC_BMI2 == 1
+             return (unsigned)_lzcnt_u64(val);
+ #       else
+@@ -134,7 +134,7 @@ MEM_STATIC unsigned ZSTD_countLeadingZeros64(U64 val)
+                 __assume(0);
+             }
+ #       endif
+-#   elif defined(__GNUC__) && (__GNUC__ >= 4)
++#   elif defined(__clang__) || (defined(__GNUC__) && (__GNUC__ >= 4))
+         return (unsigned)(__builtin_clzll(val));
+ #   else
+         {
+diff --git a/common/compiler.h b/common/compiler.h
+index 73f8d01998..195c74ed4c 100644
+--- a/common/compiler.h
++++ b/common/compiler.h
+@@ -173,7 +173,9 @@
+ 
+ /* disable warnings */
+ #ifdef _MSC_VER    /* Visual Studio */
+-#  include <intrin.h>                    /* For Visual 2005 */
++#  if !defined(__clang__)
++#    include <intrin.h>                  /* For Visual 2005 */
++#  endif
+ #  pragma warning(disable : 4100)        /* disable: C4100: unreferenced formal parameter */
+ #  pragma warning(disable : 4127)        /* disable: C4127: conditional expression is constant */
+ #  pragma warning(disable : 4204)        /* disable: C4204: non-constant aggregate initializer */
+diff --git a/common/cpu.h b/common/cpu.h
+index 8bc34a36da..83a08320a5 100644
+--- a/common/cpu.h
++++ b/common/cpu.h
+@@ -18,7 +18,7 @@
+ 
+ #include "mem.h"
+ 
+-#ifdef _MSC_VER
++#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
+ #include <intrin.h>
+ #endif
+ 
+diff --git a/common/mem.h b/common/mem.h
+index 98dd47a047..2ebe47e781 100644
+--- a/common/mem.h
++++ b/common/mem.h
+@@ -27,7 +27,7 @@ extern "C" {
+ /*-****************************************
+ *  Compiler specifics
+ ******************************************/
+-#if defined(_MSC_VER)   /* Visual Studio */
++#if defined(_MSC_VER) && !defined(__clang__)   /* Visual Studio */
+ #   include <stdlib.h>  /* _byteswap_ulong */
+ #   include <intrin.h>  /* _byteswap_* */
+ #endif
+@@ -250,7 +250,7 @@ MEM_STATIC U32 MEM_swap32_fallback(U32 in)
+ 
+ MEM_STATIC U32 MEM_swap32(U32 in)
+ {
+-#if defined(_MSC_VER)     /* Visual Studio */
++#if defined(_MSC_VER) && !defined(__clang__)     /* Visual Studio */
+     return _byteswap_ulong(in);
+ #elif (defined (__GNUC__) && (__GNUC__ * 100 + __GNUC_MINOR__ >= 403)) \
+   || (defined(__clang__) && __has_builtin(__builtin_bswap32))
+@@ -274,7 +274,7 @@ MEM_STATIC U64 MEM_swap64_fallback(U64 in)
+ 
+ MEM_STATIC U64 MEM_swap64(U64 in)
+ {
+-#if defined(_MSC_VER)     /* Visual Studio */
++#if defined(_MSC_VER) && !defined(__clang__)     /* Visual Studio */
+     return _byteswap_uint64(in);
+ #elif (defined (__GNUC__) && (__GNUC__ * 100 + __GNUC_MINOR__ >= 403)) \
+   || (defined(__clang__) && __has_builtin(__builtin_bswap64))

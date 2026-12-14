@@ -6,7 +6,7 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif // NOMINMAX
-#ifdef _MSC_VER
+#if defined(_MSC_VER) && !defined(__clang__)
 // MSVC lacks include_next. Enter the SDK's um directory from an SDK include path.
 #include <../um/windows.h>
 #else

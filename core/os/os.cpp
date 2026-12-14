@@ -775,13 +775,29 @@ bool OS::has_feature(const String &p_feature) {
 	if (p_feature == "riscv") {
 		return true;
 	}
-#elif defined(__powerpc__)
+#elif defined(__powerpc__) || defined(_M_PPC)
 #if defined(__powerpc64__)
 	if (p_feature == "ppc64") {
 		return true;
 	}
+#else
+	if (p_feature == "ppc32") {
+		return true;
+	}
 #endif
 	if (p_feature == "ppc") {
+		return true;
+	}
+#elif defined(__mips__) || defined(_M_MRX000)
+	if (p_feature == "mips") {
+		return true;
+	}
+#elif defined(__alpha__) || defined(_M_ALPHA)
+	if (p_feature == "alpha") {
+		return true;
+	}
+#elif defined(__ia64__) || defined(_M_IA64)
+	if (p_feature == "ia64") {
 		return true;
 	}
 #elif defined(__wasm__)

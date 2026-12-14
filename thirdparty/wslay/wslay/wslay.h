@@ -34,7 +34,7 @@ extern "C" {
 #include <sys/types.h>
 
 /* GODOT ADDITTION */
-#if defined(_MSC_VER)
+#if defined(_MSC_VER) && !defined(__MINGW32__)
 #include <BaseTsd.h>
 typedef SSIZE_T ssize_t;
 #endif

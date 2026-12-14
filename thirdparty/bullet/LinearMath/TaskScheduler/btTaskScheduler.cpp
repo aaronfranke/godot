@@ -23,7 +23,8 @@ static const int kCacheLineSize = 64;
 
 void btSpinPause()
 {
-#if defined(_WIN32)
+// A processor spin hint is optional; some Windows CPU headers omit it.
+#if defined(_WIN32) && defined(YieldProcessor)
 	YieldProcessor();
 #endif
 }

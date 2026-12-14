@@ -1,0 +1,15 @@
+Use MinGW’s ssize_t typedef when compiling with clang-cl and MinGW headers.
+
+diff --git a/wslay/wslay.h b/wslay/wslay.h
+index b7fe516ba3..63f046dc8a 100644
+--- a/wslay/wslay.h
++++ b/wslay/wslay.h
+@@ -34,7 +34,7 @@ extern "C" {
+ #include <sys/types.h>
+ 
+ /* GODOT ADDITTION */
+-#if defined(_MSC_VER)
++#if defined(_MSC_VER) && !defined(__MINGW32__)
+ #include <BaseTsd.h>
+ typedef SSIZE_T ssize_t;
+ #endif

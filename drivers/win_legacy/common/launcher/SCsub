@@ -7,8 +7,9 @@ Import("env", "prog")
 # This SDK-only launcher forwards console streams to the GUI executable.
 env_wrap = env.Clone()
 if env.msvc:
-    env_wrap["LINKFLAGS"].remove("/SUBSYSTEM:WINDOWS")
-    env_wrap.Append(LINKFLAGS=["/SUBSYSTEM:CONSOLE"])
+    subsystem_suffix = env.get("win_legacy_subsystem_suffix", "")
+    env_wrap["LINKFLAGS"].remove("/SUBSYSTEM:WINDOWS" + subsystem_suffix)
+    env_wrap.Append(LINKFLAGS=["/SUBSYSTEM:CONSOLE" + subsystem_suffix])
     env_wrap.Replace(LIBS=[])
 else:
     env_wrap["LINKFLAGS"].remove("-mwindows")

@@ -64,6 +64,51 @@ private:
 	mutable T *_ptr = nullptr;
 
 	// internal helpers
+	// PAD_ALIGN preserves the CRT allocation's alignment; it does not increase
+	// it. In particular, Windows ARM32 malloc can return 8-byte aligned blocks,
+	// while types containing Bullet SIMD vectors require 16-byte alignment.
+	static constexpr size_t ALIGNED_HEADER_SIZE = 2 * sizeof(uint32_t) + sizeof(void *);
+
+	static void *_alloc_data(size_t p_bytes) {
+		if constexpr (alignof(T) > 8) {
+			constexpr size_t ALIGNED_OVERHEAD = ALIGNED_HEADER_SIZE + alignof(T) - 1;
+			ERR_FAIL_COND_V(p_bytes > size_t(-1) - ALIGNED_OVERHEAD, nullptr);
+			void *allocation = Memory::alloc_static(p_bytes + ALIGNED_OVERHEAD, false);
+			ERR_FAIL_COND_V(!allocation, nullptr);
+			uintptr_t address = (uintptr_t(allocation) + ALIGNED_OVERHEAD) & ~(uintptr_t(alignof(T)) - 1);
+			uint8_t *data = reinterpret_cast<uint8_t *>(address);
+			// Keep the usual refcount and size immediately before the elements.
+			// The original allocation pointer precedes those two fields.
+			*(reinterpret_cast<void **>(data - ALIGNED_HEADER_SIZE)) = allocation;
+			return data;
+		} else {
+			return Memory::alloc_static(p_bytes, true);
+		}
+	}
+
+	static void _free_data(void *p_data) {
+		if constexpr (alignof(T) > 8) {
+			void *allocation = *(reinterpret_cast<void **>(static_cast<uint8_t *>(p_data) - ALIGNED_HEADER_SIZE));
+			Memory::free_static(allocation, false);
+		} else {
+			Memory::free_static(p_data, true);
+		}
+	}
+
+	static void *_realloc_data(void *p_data, size_t p_old_bytes, size_t p_new_bytes) {
+		if constexpr (alignof(T) > 8) {
+			void *data = _alloc_data(p_new_bytes);
+			ERR_FAIL_COND_V(!data, nullptr);
+			// Raw realloc may change the alignment. Relocate the elements and
+			// their metadata into a new aligned block, also when shrinking.
+			size_t bytes = p_old_bytes < p_new_bytes ? p_old_bytes : p_new_bytes;
+			memcpy(static_cast<uint8_t *>(data) - 2 * sizeof(uint32_t), static_cast<uint8_t *>(p_data) - 2 * sizeof(uint32_t), bytes + 2 * sizeof(uint32_t));
+			_free_data(p_data);
+			return data;
+		} else {
+			return Memory::realloc_static(p_data, p_new_bytes, true);
+		}
+	}
 
 	_FORCE_INLINE_ SafeNumeric<uint32_t> *_get_refcount() const {
 		if (!_ptr) {
@@ -237,7 +282,7 @@ void CowData<T>::_unref(void *p_data) {
 	}
 
 	// free mem
-	Memory::free_static((uint8_t *)p_data, true);
+	_free_data(p_data);
 }
 
 template <class T>
@@ -253,7 +298,7 @@ uint32_t CowData<T>::_copy_on_write() {
 		/* in use by more than me */
 		uint32_t current_size = *_get_size();
 
-		uint32_t *mem_new = (uint32_t *)Memory::alloc_static(_get_alloc_size(current_size), true);
+		uint32_t *mem_new = (uint32_t *)_alloc_data(_get_alloc_size(current_size));
 
 		new (mem_new - 2, sizeof(uint32_t), "") SafeNumeric<uint32_t>(1); //refcount
 		*(mem_new - 1) = current_size; //size
@@ -306,7 +351,7 @@ Error CowData<T>::resize(int p_size) {
 		if (alloc_size != current_alloc_size) {
 			if (current_size == 0) {
 				// alloc from scratch
-				uint32_t *ptr = (uint32_t *)Memory::alloc_static(alloc_size, true);
+				uint32_t *ptr = (uint32_t *)_alloc_data(alloc_size);
 				ERR_FAIL_COND_V(!ptr, ERR_OUT_OF_MEMORY);
 				*(ptr - 1) = 0; //size, currently none
 				new (ptr - 2, sizeof(uint32_t), "") SafeNumeric<uint32_t>(1); //refcount
@@ -314,7 +359,7 @@ Error CowData<T>::resize(int p_size) {
 				_ptr = (T *)ptr;
 
 			} else {
-				uint32_t *_ptrnew = (uint32_t *)Memory::realloc_static(_ptr, alloc_size, true);
+				uint32_t *_ptrnew = (uint32_t *)_realloc_data(_ptr, current_alloc_size, alloc_size);
 				ERR_FAIL_COND_V(!_ptrnew, ERR_OUT_OF_MEMORY);
 				new (_ptrnew - 2, sizeof(uint32_t), "") SafeNumeric<uint32_t>(rc); //refcount
 
@@ -342,7 +387,7 @@ Error CowData<T>::resize(int p_size) {
 		}
 
 		if (alloc_size != current_alloc_size) {
-			uint32_t *_ptrnew = (uint32_t *)Memory::realloc_static(_ptr, alloc_size, true);
+			uint32_t *_ptrnew = (uint32_t *)_realloc_data(_ptr, current_alloc_size, alloc_size);
 			ERR_FAIL_COND_V(!_ptrnew, ERR_OUT_OF_MEMORY);
 			new (_ptrnew - 2, sizeof(uint32_t), "") SafeNumeric<uint32_t>(rc); //refcount
 

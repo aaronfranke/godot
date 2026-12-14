@@ -10,7 +10,7 @@ def get_name():
 
 
 def get_supported_arches():
-    return ["x86_32"]
+    return ["x86_32", "ppc32", "mips", "alpha"]
 
 
 def can_build():
@@ -20,14 +20,23 @@ def can_build():
 def get_opts():
     from SCons.Variables import BoolVariable
 
-    return nt_build.get_opts() + [
-        ("target_win_version", "Minimum Windows NT version (auto = 0x0400 aka Windows NT 4)", "auto"),
-        BoolVariable("d3d3_software", "Build Fixed Function D3D3 Software (x86_32 only)", True),
-        BoolVariable("d3d7", "Build Fixed Function D3D7 (x86_32 only)", False),
-        BoolVariable("d3d9", "Build Fixed Function D3D9", False),
-        BoolVariable("opengl1", "Build Fixed Function OpenGL1", True),
-        BoolVariable("opengl3", "Build the existing GLES2/GLES3 renderers", False),
-    ]
+    return (
+        nt_build.get_opts(
+            llvm_default='${arch in ("ppc32", "mips", "alpha")}',
+            mingw_default='${not (arch in ("ppc32", "mips", "alpha"))}',
+        )
+        + [
+            ("target_win_version", "Minimum Windows NT version (auto = 0x0400 aka Windows NT 4)", "auto"),
+            BoolVariable(
+                "d3d3_software", "Build Fixed Function D3D3 Software (x86_32 only)", '${arch in ("", "x86_32")}'
+            ),
+            BoolVariable("d3d7", "Build Fixed Function D3D7 (x86_32 only)", False),
+            BoolVariable("d3d9", "Build Fixed Function D3D9", False),
+            BoolVariable("opengl1", "Build Fixed Function OpenGL1", True),
+            BoolVariable("opengl3", "Build the existing GLES2/GLES3 renderers", False),
+        ]
+        + nt_build.get_msvc_llvm_opts()
+    )
 
 
 def get_flags():

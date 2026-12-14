@@ -55,6 +55,7 @@
 
 #include "test_astar.h"
 #include "test_basis.h"
+#include "test_cowdata.h"
 #include "test_crypto.h"
 #include "test_expression.h"
 #include "test_gdscript.h"
@@ -89,6 +90,7 @@ const char **tests_get_names() {
 		"opengl1",
 #endif // OPENGL1_TESTS_ENABLED
 		"string",
+		"cowdata",
 		"math",
 		"basis",
 		"transform",
@@ -145,6 +147,9 @@ MainLoop *test_main(String p_test, const List<String> &p_args) {
 
 	if (p_test == "string") {
 		return TestString::test();
+	}
+	if (p_test == "cowdata") {
+		return TestCowData::test();
 	}
 
 	if (p_test == "math") {

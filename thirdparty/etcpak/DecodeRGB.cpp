@@ -8,7 +8,7 @@
 #  include <arm_neon.h>
 #endif // __ARM_NEON
 
-#if defined __SSE4_1__ || defined __AVX2__ || defined _MSC_VER
+#if defined __SSE4_1__ || defined __AVX2__ || (defined _MSC_VER && !defined __clang__)
 #  ifdef _MSC_VER
 #    include <intrin.h>
 #    include <Windows.h>
@@ -17,7 +17,7 @@
 #  else
 #    include <x86intrin.h>
 #  endif // _MSC_VER
-#endif // defined __SSE4_1__ || defined __AVX2__ || defined _MSC_VER
+#endif // defined __SSE4_1__ || defined __AVX2__ || (defined _MSC_VER && !defined __clang__)
 
 #ifndef _bswap
 #  define _bswap(x) __builtin_bswap32(x)

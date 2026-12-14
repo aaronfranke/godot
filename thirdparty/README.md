@@ -29,6 +29,8 @@ Files extracted from upstream source:
   and CMakeLists.txt and premake4.lua files
 - `LICENSE.txt`, and `VERSION` as `VERSION.txt`
 
+Additional portability patch: `patches/optional-windows-spin-hint.patch` guards the optional Windows processor hint.
+
 
 ## certs
 
@@ -121,6 +123,8 @@ comments.
 - License: BSD-3-Clause
 
 Contains the ETC/EAC decoder files and their dependencies, copied from Godot 4.x.
+
+Additional portability patch: `patches/0001-clang-intrinsics.patch`. Use the existing Clang byte-swap builtins without including MSVC intrinsics.
 
 
 ## fonts
@@ -658,6 +662,8 @@ File extracted from upstream release tarball:
   See `patches/msvcfix.diff`
 - `COPYING`
 
+Additional portability patch: `patches/0002-mingw-ssize-t.patch`. Use MinGW’s ssize_t typedef when compiling with clang-cl and MinGW headers.
+
 
 ## xatlas
 
@@ -697,3 +703,7 @@ Files extracted from upstream source:
 
 - `lib/{common/,compress/,decompress/,zstd.h,zstd_errors.h}`
 - `LICENSE`
+
+Additional portability patch: `patches/0001-intrinsics-portability.patch`. Select Clang builtins for bit scans and byte swaps and limit x86 intrinsic includes.
+
+Additional portability patch: `patches/0002-xxhash-clang-intrinsics.patch`. Select Clang builtins and portable multiplication in the bundled xxHash.
